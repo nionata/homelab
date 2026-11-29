@@ -6,6 +6,11 @@
 }:
 let
   cfg = config.homelab;
+
+  # Keys allowed to ssh in as nionata and root.
+  sshKeys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDJB+a0Ie/YzZyLI1skx7P1l5+IaDFD9nQMeSGBcfn9b nionata@Nicks-MacBook-Air.local"
+  ];
 in
 {
 
@@ -81,17 +86,26 @@ in
     services.tailscale.enable = true;
 
     # --- Access & Security ---
-    services.openssh.enable = true;
-    services.openssh.settings.PermitRootLogin = "yes";
+    # Key-only ssh. Passwords still work at the console and for sudo.
+    services.openssh = {
+      enable = true;
+      settings = {
+        PasswordAuthentication = false;
+        KbdInteractiveAuthentication = false;
+        PermitRootLogin = "prohibit-password";
+      };
+    };
 
     users.users = {
       nionata = {
         isNormalUser = true;
         extraGroups = [ "wheel" ]; # Enable ‘sudo’ for the user.
         password = "password";
+        openssh.authorizedKeys.keys = sshKeys;
       };
       root = {
         initialPassword = "changeme"; # set a password with ‘passwd’.
+        openssh.authorizedKeys.keys = sshKeys;
       };
     };
 
