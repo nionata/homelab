@@ -13,19 +13,17 @@
 
 - id: weekday_coffee
   alias: Weekday Coffee
-  trigger:
-    - platform: time
-      at: "06:35:00"
-  condition:
-    - condition: time
+  triggers:
+    - trigger: time
+      at: input_datetime.weekday_coffee_time
       weekday: [mon, tue, wed, thu, fri]
-  action:
-    - service: switch.turn_on
+  actions:
+    - action: switch.turn_on
       target:
         entity_id: switch.third_reality_inc_3rsp02064z
     - delay:
         minutes: 10
-    - service: switch.turn_off
+    - action: switch.turn_off
       target:
         entity_id: switch.third_reality_inc_3rsp02064z
 
@@ -33,9 +31,7 @@
   alias: Hatch Alarm
   triggers:
     - trigger: time
-      at: "06:30:00"
-  conditions:
-    - condition: time
+      at: input_datetime.hatch_alarm_time
       weekday: [mon, tue, wed, thu, fri]
   actions:
     - action: light.turn_on
@@ -45,16 +41,6 @@
         transition: 300
         color_temp_kelvin: 2000
         brightness_pct: 25
-    # The transition doesn't block, so wait it out before the second ramp.
-    - delay:
-        minutes: 5
-    - action: light.turn_on
-      target:
-        entity_id: light.bedroom_hatch2
-      data:
-        transition: 300
-        color_temp_kelvin: 2000
-        brightness_pct: 50
 
 - id: device_offline_alert
   alias: Device Offline Alert
@@ -89,19 +75,17 @@
 
 - id: weekend_coffee
   alias: Weekend Coffee
-  trigger:
-    - platform: time
-      at: "07:00:00"
-  condition:
-    - condition: time
+  triggers:
+    - trigger: time
+      at: input_datetime.weekend_coffee_time
       weekday: [sat, sun]
-  action:
-    - service: switch.turn_on
+  actions:
+    - action: switch.turn_on
       target:
         entity_id: switch.third_reality_inc_3rsp02064z
     - delay:
         minutes: 10
-    - service: switch.turn_off
+    - action: switch.turn_off
       target:
         entity_id: switch.third_reality_inc_3rsp02064z
 

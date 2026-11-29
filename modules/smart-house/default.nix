@@ -168,6 +168,15 @@ in
           commit_interval = 30;
         };
 
+        # Same format as .storage/input_datetime, so UI helpers can be copied in.
+        # No `initial`, since HA would reapply it on every start.
+        input_datetime = lib.listToAttrs (
+          map (helper: {
+            name = helper.id;
+            value = removeAttrs helper [ "id" ];
+          }) (lib.importJSON ./input_datetime.json).data.items
+        );
+
         alarm_control_panel = [
           {
             platform = "manual";

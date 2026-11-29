@@ -66,6 +66,10 @@
                 },
                 {
                   "type": "tile",
+                  "entity": "input_datetime.weekday_coffee_time"
+                },
+                {
+                  "type": "tile",
                   "entity": "automation.weekend_coffee",
                   "state_content": [
                     "state",
@@ -74,6 +78,10 @@
                   ],
                   "vertical": false,
                   "features_position": "bottom"
+                },
+                {
+                  "type": "tile",
+                  "entity": "input_datetime.weekend_coffee_time"
                 },
                 {
                   "type": "tile",
@@ -130,7 +138,13 @@
                 },
                 {
                   "type": "tile",
-                  "entity": "automation.hatch_alarm"
+                  "entity": "automation.hatch_alarm",
+                  "vertical": false,
+                  "features_position": "bottom"
+                },
+                {
+                  "type": "tile",
+                  "entity": "input_datetime.hatch_alarm_time"
                 },
                 {
                   "type": "tile",
@@ -244,6 +258,18 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "type": "sections",
+          "max_columns": 4,
+          "title": "Security",
+          "path": "security",
+          "sections": [
+            {
+              "type": "grid",
+              "cards": []
             }
           ]
         }
