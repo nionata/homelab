@@ -26,6 +26,12 @@ in
     enable = true;
     hostName = "homemac";
     smartHouse.enable = true;
+    # Plugged in 24/7, so the battery is only a UPS. Lithium-ion ages least
+    # when held around half charge.
+    batteryChargeLimit = {
+      enable = true;
+      percent = 50;
+    };
   };
 
   # The homepi kiosk logs in without a password. It's matched by its Tailscale

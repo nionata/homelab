@@ -39,6 +39,7 @@
       overlays.default = final: prev: {
         ubootRenegade = final.callPackage ./pkgs/uboot-renegade.nix { };
         homed = final.callPackage ./pkgs/homed.nix { };
+        smcChargeLimit = final.callPackage ./pkgs/smc-charge-limit { };
         zhaquirkSnzb04pr2 = final.callPackage ./pkgs/zha-quirk-snzb04pr2.nix { };
         zhaquirkSnzb09p = final.callPackage ./pkgs/zha-quirk-snzb09p.nix { };
         zhaCustomQuirks = final.callPackage ./pkgs/zha-custom-quirks.nix { };
