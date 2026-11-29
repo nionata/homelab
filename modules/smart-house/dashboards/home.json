@@ -172,6 +172,23 @@
                 },
                 {
                   "type": "tile",
+                  "entity": "sensor.system_monitor_battery",
+                  "features": [
+                    {
+                      "type": "bar-gauge"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.homemac_battery_status"
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.system_monitor_battery_empty"
+                },
+                {
+                  "type": "tile",
                   "entity": "sensor.system_monitor_uptime",
                   "vertical": false,
                   "features_position": "bottom"
@@ -190,24 +207,11 @@
                 },
                 {
                   "type": "tile",
-                  "entity": "sensor.system_monitor_battery",
-                  "features": [
-                    {
-                      "type": "bar-gauge"
-                    }
-                  ]
-                },
-                {
-                  "type": "tile",
                   "entity": "sensor.system_monitor_left_side_fan_speed"
                 },
                 {
                   "type": "tile",
                   "entity": "sensor.system_monitor_right_side_fan_speed"
-                },
-                {
-                  "type": "tile",
-                  "entity": "binary_sensor.system_monitor_charging"
                 },
                 {
                   "type": "tile",
@@ -270,6 +274,59 @@
             {
               "type": "grid",
               "cards": []
+            }
+          ]
+        },
+        {
+          "type": "sections",
+          "max_columns": 4,
+          "title": "homemac",
+          "path": "homemac",
+          "sections": [
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "history-graph",
+                  "grid_options": {
+                    "rows": "auto",
+                    "columns": "full"
+                  },
+                  "entities": [
+                    {
+                      "entity": "sensor.homemac_adapter_power"
+                    },
+                    {
+                      "entity": "sensor.homemac_battery_power"
+                    },
+                    {
+                      "entity": "sensor.homemac_cpu_power"
+                    },
+                    {
+                      "entity": "sensor.homemac_battery_voltage"
+                    },
+                    {
+                      "entity": "sensor.homemac_system_bus_voltage"
+                    },
+                    {
+                      "entity": "sensor.homemac_battery_status"
+                    },
+                    {
+                      "entity": "sensor.system_monitor_battery"
+                    },
+                    {
+                      "entity": "sensor.homemac_adapter_voltage"
+                    },
+                    {
+                      "entity": "sensor.homemac_system_power"
+                    }
+                  ],
+                  "title": "Power",
+                  "hours_to_show": 2,
+                  "show_names": true,
+                  "expand_legend": false
+                }
+              ]
             }
           ]
         }

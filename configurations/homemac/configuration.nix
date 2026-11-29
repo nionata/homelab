@@ -32,6 +32,7 @@ in
       enable = true;
       percent = 50;
     };
+    powerMetrics.enable = true;
   };
 
   # The homepi kiosk logs in without a password. It's matched by its Tailscale
