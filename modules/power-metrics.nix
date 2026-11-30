@@ -52,13 +52,6 @@ let
         fi
       }
 
-      # PDTR, VD0R are the power and voltage in from the adapter. VP0R is the
-      # main rail (PPBUS_G3H) voltage per community key lists. It sits near
-      # 12.66V on AC and follows the battery otherwise.
-      adapter_w=$(smc_float PDTR 2)
-      adapter_v=$(smc_float VD0R 3)
-      bus_v=$(smc_float VP0R 3)
-
       # CPU package power from RAPL, averaged over 1s. The counter can wrap.
       rapl=/sys/class/powercap/intel-rapl:0
       e0=$(cat "$rapl/energy_uj")
@@ -76,6 +69,15 @@ let
       battery_w=$(awk -v v="$v" -v i="$i" -v s="$status" \
         'BEGIN {w = v * i / 1e12; if (s == "Discharging") w = -w; printf "%.2f", w}')
       battery_v=$(awk -v v="$v" 'BEGIN {printf "%.3f", v / 1e6}')
+
+      # Adapter and bus, read right after the battery. System power subtracts
+      # the two, so a plug or unplug between the reads would skew it.
+      # PDTR, VD0R are the power and voltage in from the adapter. VP0R is the
+      # main rail (PPBUS_G3H) voltage per community key lists. It sits near
+      # 12.66V on AC and follows the battery otherwise.
+      adapter_w=$(smc_float PDTR 2)
+      adapter_v=$(smc_float VD0R 3)
+      bus_v=$(smc_float VP0R 3)
 
       # What the machine draws, whichever side supplies it.
       system_w=null
