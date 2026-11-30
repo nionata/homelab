@@ -1,13 +1,14 @@
-//! Read or set the battery charge limit (the BCLM key) on Intel Mac SMCs.
+//! Read or set the battery charge limit on Intel Mac SMCs.
 //!
-//! Talks to the SMC over its I/O ports (via /dev/port) with the same protocol
-//! as the kernel's drivers/hwmon/applesmc.c. Nothing serializes this against
-//! the applesmc driver, so it refuses to run while applesmc is loaded. The SMC
-//! keeps BCLM across power cycles until an SMC reset.
+//! Writes BCLM (where charging stops) and BFCL (where the charger LED turns
+//! green). Talks to the SMC over its I/O ports (via /dev/port) with the same
+//! protocol as the kernel's drivers/hwmon/applesmc.c. Nothing serializes this
+//! against the applesmc driver, so it refuses to run while applesmc is loaded.
+//! The SMC keeps both keys across power cycles until an SMC reset.
 //!
 //! ```text
-//! smc-charge-limit            print the current limit
-//! smc-charge-limit PERCENT    set the limit if it differs
+//! smc-charge-limit            print the current values
+//! smc-charge-limit PERCENT    set them if they differ
 //! ```
 
 use std::{
@@ -47,9 +48,19 @@ const WRITE_CMD: u8 = 0x11;
 /// Read a key's length, type and flags.
 const GET_KEY_TYPE_CMD: u8 = 0x13;
 
-/// Battery Charge Level Max, a read-write ui8 percentage.
+/// Battery Charge Level Max, a read-write ui8 percentage. Charging stops here.
 /// <https://github.com/c---/applesmc-next/blob/0735046d5f982c45d696347d49ba454b4cbb323e/applesmc/applesmc.c#L86>
-const KEY: [u8; 4] = *b"BCLM";
+const LIMIT_KEY: [u8; 4] = *b"BCLM";
+
+/// Battery Full Charge Level, a read-write ui8 percentage. The charger LED
+/// turns green here. Cosmetic only.
+/// <https://github.com/c---/applesmc-next/blob/0735046d5f982c45d696347d49ba454b4cbb323e/applesmc/applesmc.c#L87>
+const FULL_KEY: [u8; 4] = *b"BFCL";
+
+/// How far below the limit BFCL sits. The battery floats slightly under the
+/// limit, so an equal BFCL may never turn the LED green.
+/// <https://github.com/c---/applesmc-next/blob/0735046d5f982c45d696347d49ba454b4cbb323e/README.md>
+const FULL_MARGIN: u8 = 2;
 
 /// Same bounds as macbook-charge-limit. applesmc-next allows down to 10.
 /// Keep in sync with `percent` in modules/battery-charge-limit.nix.
@@ -189,7 +200,7 @@ impl Smc {
     }
 }
 
-/// Returns the requested percent, or `None` to just print the current value.
+/// Returns the requested percent, or `None` to just print the current values.
 fn parse_args() -> Result<Option<u8>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
@@ -206,33 +217,83 @@ fn parse_args() -> Result<Option<u8>> {
     }
 }
 
-/// One read/compare/write attempt. Returns the line to print on success.
-fn set(smc: &Smc, key: &str, want: u8) -> Result<String> {
-    let cur = smc
-        .read_u8(KEY)
-        .map_err(|e| format!("{key}: read failed: {e}"))?;
-    if cur == want {
-        return Ok(format!("{key}={cur}"));
-    }
-
-    // Read back even if the write reported an error. The byte may have landed.
-    let wrote = smc.write(KEY, &[want]);
-    let now = smc
-        .read_u8(KEY)
-        .map_err(|e| format!("{key}: read back failed: {e}"))?;
-    match wrote {
-        _ if now == want => Ok(format!("{key}={now} (was {cur})")),
-        Err(e) => Err(format!("{key}: write failed: {e}. Reads {now}")),
-        Ok(()) => Err(format!("{key}: wrote {want} but read back {now}")),
+/// BFCL for a given limit. At 100 it's the stock 100, so `100` restores
+/// factory behavior.
+fn full_for(limit: u8) -> u8 {
+    if limit == 100 {
+        100
+    } else {
+        limit - FULL_MARGIN
     }
 }
 
-/// Checks it's safe to touch the SMC, then reads or sets BCLM.
+fn name(key: [u8; 4]) -> String {
+    String::from_utf8_lossy(&key).into_owned()
+}
+
+/// Checks `key` is a 1-byte ui8. Key info is length, 4-byte type, flags.
+fn check_type(smc: &Smc, key: [u8; 4]) -> Result<()> {
+    let mut info = [0u8; 6];
+    smc.read(GET_KEY_TYPE_CMD, key, &mut info)
+        .map_err(|e| format!("{}: key info read failed: {e}", name(key)))?;
+    if info[0] != 1 || &info[1..5] != b"ui8 " {
+        return Err(format!(
+            "{}: unexpected type len={} type={}",
+            name(key),
+            info[0],
+            String::from_utf8_lossy(&info[1..5])
+        ));
+    }
+    Ok(())
+}
+
+fn read(smc: &Smc, key: [u8; 4]) -> Result<String> {
+    let cur = smc
+        .read_u8(key)
+        .map_err(|e| format!("{}: read failed: {e}", name(key)))?;
+    Ok(format!("{}={cur}", name(key)))
+}
+
+/// One read/compare/write attempt. Returns the text to print on success.
+fn set_once(smc: &Smc, key: [u8; 4], want: u8) -> Result<String> {
+    let key_name = name(key);
+    let cur = smc
+        .read_u8(key)
+        .map_err(|e| format!("{key_name}: read failed: {e}"))?;
+    if cur == want {
+        return Ok(format!("{key_name}={cur}"));
+    }
+
+    // Read back even if the write reported an error. The byte may have landed.
+    let wrote = smc.write(key, &[want]);
+    let now = smc
+        .read_u8(key)
+        .map_err(|e| format!("{key_name}: read back failed: {e}"))?;
+    match wrote {
+        _ if now == want => Ok(format!("{key_name}={now} (was {cur})")),
+        Err(e) => Err(format!("{key_name}: write failed: {e}. Reads {now}")),
+        Ok(()) => Err(format!("{key_name}: wrote {want} but read back {now}")),
+    }
+}
+
+/// `set_once` with retries.
+fn set(smc: &Smc, key: [u8; 4], want: u8) -> Result<String> {
+    let mut err = String::new();
+    for attempt in 1..=ATTEMPTS {
+        match set_once(smc, key, want) {
+            Ok(msg) => return Ok(msg),
+            Err(e) if attempt < ATTEMPTS => eprintln!("smc-charge-limit: {e}. Retrying."),
+            Err(e) => err = e,
+        }
+    }
+    Err(err)
+}
+
+/// Checks it's safe to touch the SMC, then reads or sets BCLM and BFCL.
 ///
 /// Returns the line to print on success.
 fn run() -> Result<String> {
     let want = parse_args()?;
-    let key = String::from_utf8_lossy(&KEY);
 
     // Port 0x300 is only the SMC on Apple hardware.
     let vendor = fs::read_to_string("/sys/class/dmi/id/sys_vendor").unwrap_or_default();
@@ -244,35 +305,21 @@ fn run() -> Result<String> {
     }
 
     let smc = Smc::open()?;
+    check_type(&smc, LIMIT_KEY)?;
+    check_type(&smc, FULL_KEY)?;
 
-    // Key info is length, 4-byte type, flags. BCLM must be a ui8.
-    let mut info = [0u8; 6];
-    smc.read(GET_KEY_TYPE_CMD, KEY, &mut info)
-        .map_err(|e| format!("{key}: key info read failed: {e}"))?;
-    if info[0] != 1 || &info[1..5] != b"ui8 " {
-        return Err(format!(
-            "{key}: unexpected type len={} type={}",
-            info[0],
-            String::from_utf8_lossy(&info[1..5])
+    let Some(limit) = want else {
+        return Ok(format!(
+            "{} {}",
+            read(&smc, LIMIT_KEY)?,
+            read(&smc, FULL_KEY)?
         ));
-    }
-
-    let Some(want) = want else {
-        let cur = smc
-            .read_u8(KEY)
-            .map_err(|e| format!("{key}: read failed: {e}"))?;
-        return Ok(format!("{key}={cur}"));
     };
 
-    let mut err = String::new();
-    for attempt in 1..=ATTEMPTS {
-        match set(&smc, &key, want) {
-            Ok(msg) => return Ok(msg),
-            Err(e) if attempt < ATTEMPTS => eprintln!("smc-charge-limit: {e}. Retrying."),
-            Err(e) => err = e,
-        }
-    }
-    Err(err)
+    // The limit first, since it's the one that matters.
+    let limit_msg = set(&smc, LIMIT_KEY, limit)?;
+    let full_msg = set(&smc, FULL_KEY, full_for(limit))?;
+    Ok(format!("{limit_msg} {full_msg}"))
 }
 
 fn main() -> ExitCode {
