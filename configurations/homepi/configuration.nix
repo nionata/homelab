@@ -49,6 +49,9 @@ in
     # Never blank the console. HDMI audio rides in the video signal, so a
     # blanked screen lets the panel sleep and silences HDMI audio.
     "consoleblank=0"
+    # GPU buffers come from CMA. The default 64M fills up under Chromium and
+    # vc4 allocations fail. Idle CMA is still usable for movable pages.
+    "cma=256M"
   ];
 
   # Compressed swap in RAM. Swapping to the SD card is too slow to be usable.
@@ -65,6 +68,9 @@ in
       enable = true;
       # homemac by its Tailscale (MagicDNS) name. The stable source IP lets HA trust the pi.
       url = "http://homemac:8123/dashboard-home/0";
+      # vc4 only does OpenGL ES 2.0. Stock Chromium needs ES 3.0 and falls
+      # back to software rendering.
+      package = pkgs.chromiumGles2;
     };
     bartTender = true;
     jukebox = {
