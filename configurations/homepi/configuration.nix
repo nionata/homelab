@@ -49,6 +49,9 @@ in
     # Never blank the console. HDMI audio rides in the video signal, so a
     # blanked screen lets the panel sleep and silences HDMI audio.
     "consoleblank=0"
+    # GPU buffers come from CMA. The default 64M fills up under Chromium and
+    # vc4 allocations fail. Idle CMA is still usable for movable pages.
+    "cma=256M"
   ];
 
   # Compressed swap in RAM. Swapping to the SD card is too slow to be usable.
