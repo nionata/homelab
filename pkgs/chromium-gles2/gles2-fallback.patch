@@ -1,0 +1,45 @@
+gl: Keep the GLES2 fallback on Linux
+
+Taken from Raspberry Pi OS's chromium package
+(debian/patches/rpi/0019-gl-Disable-FallbackToSWIfGLES3NotSupported.patch in
+chromium_156.0.8078.114-1~deb13u1+rpt1), rebased onto 157.0.8103.50.
+
+Upstream deprecated GLES2 in M146 (crbug.com/444049511). When an OpenGL ES
+3.0 context can't be created, the GPU process no longer retries ES 2.0. It
+drops to software compositing instead. The Pi 3's vc4 driver only offers ES
+2.0, so this removes all hardware acceleration there. M156 hard-coded
+allow_es_version_fallback = false at its two callers. Set both back to true.
+
+The flag is only read when ES3 context creation fails, so ES3-capable GPUs
+are unaffected.
+
+--- a/gpu/command_buffer/service/service_utils.cc
++++ b/gpu/command_buffer/service/service_utils.cc
+@@ -157,7 +157,11 @@
+     if (IsWebGL2OrES3ContextType(context_type)) {
+       attribs.client_major_es_version = 3;
+       attribs.client_minor_es_version = 0;
+-      attribs.allow_es_version_fallback = false;
++      // Raspberry Pi: keep the ES 2.0 fallback. On GLES2-only VideoCore IV
++      // devices (Pi 0-3) disallowing it replaces hardware ES 2.0 with software
++      // rendering. Only consulted when ES3 context creation fails, so
++      // ES3-capable hardware (v3d on Pi 4/5) is unaffected.
++      attribs.allow_es_version_fallback = true;
+     } else {
+       DCHECK(IsWebGL1OrES2ContextType(context_type));
+       attribs.client_major_es_version = 2;
+--- a/gpu/config/gpu_info_collector.cc
++++ b/gpu/config/gpu_info_collector.cc
+@@ -91,7 +91,11 @@
+ scoped_refptr<gl::GLContext> InitializeGLContext(gl::GLSurface* surface) {
+   TRACE_EVENT("gpu,startup", "gpu_info_collector::InitializeGLContext");
+   gl::GLContextAttribs attribs;
+-  attribs.allow_es_version_fallback = false;
++  // Raspberry Pi: keep the ES 2.0 fallback. On GLES2-only VideoCore IV
++  // devices (Pi 0-3) disallowing it replaces hardware ES 2.0 with software
++  // rendering. Only consulted when ES3 context creation fails, so
++  // ES3-capable hardware (v3d on Pi 4/5) is unaffected.
++  attribs.allow_es_version_fallback = true;
+   scoped_refptr<gl::GLContext> context(
+       gl::init::CreateGLContext(nullptr, surface, attribs));
+   if (!context.get()) {

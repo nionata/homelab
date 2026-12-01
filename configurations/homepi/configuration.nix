@@ -65,6 +65,9 @@ in
       enable = true;
       # homemac by its Tailscale (MagicDNS) name. The stable source IP lets HA trust the pi.
       url = "http://homemac:8123/dashboard-home/0";
+      # vc4 only does OpenGL ES 2.0. Stock Chromium needs ES 3.0 and falls
+      # back to software rendering.
+      package = pkgs.chromiumGles2;
     };
     bartTender = true;
     jukebox = {

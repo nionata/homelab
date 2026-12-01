@@ -19,6 +19,10 @@ in
       description = "Page the kiosk opens on boot.";
       example = "http://homemac.local:8123/dashboard-home/0";
     };
+
+    package = lib.mkPackageOption pkgs "chromium" {
+      example = "chromiumGles2";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -40,7 +44,7 @@ in
       # returns to the kiosk.
       extraArguments = [ "-s" ];
       program = lib.escapeShellArgs [
-        "${pkgs.chromium}/bin/chromium"
+        "${lib.getExe cfg.package}"
         "--ozone-platform=wayland"
         "--kiosk"
         "--noerrdialogs"
