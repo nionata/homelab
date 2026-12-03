@@ -74,7 +74,7 @@ Zigbee is the preferred wireless protocol for smart devices in my home. The prot
 | SONOFF SNZB-01M | SNZB-01M | Wireless button | Battery-powered sleepy device; OTA updates and identity calls are unreliable |
 | Third Reality Smart Switch (x2) | 3RSP02064Z | Smart switch | Identify requests time out — firmware doesn't implement the identify cluster |
 | Third Reality Color Bulb (x2) | 3RCB01057Z | Color bulb | Identify requests time out — same firmware issue as the switches |
-| Pro Micro nRF52840 + SCD41 | `pkgs/zigbee-co2-sensor` | CO2 / temperature / humidity sensor | Custom ESPHome firmware with native Zigbee |
+| Pro Micro nRF52840 + SCD41 | `pkgs/zigbee-co2-sensor` | CO2 / temperature / humidity sensor | Custom ESPHome firmware with native Zigbee. Custom quirk for device classes — see `pkgs/zigbee-co2-sensor/zha_quirk.py` |
 
 ## Dev Environment
 

@@ -112,3 +112,9 @@ cat /dev/cu.usbmodem*
 ## Pairing
 
 Put ZHA into pairing mode. Once the board joins, the log shows `Successfully joined Zigbee network!` and the config dump shows `Device is joined to the network: YES`. It joins as an end device with `power_source: DC_SOURCE` and exposes three endpoints, one each for CO2, temperature and humidity.
+
+### ZHA quirk
+
+ESPHome exposes each sensor as a generic Zigbee Analog Input without an application type, so on its own ZHA shows them as plain numbers with no device class. Home Assistant then can't convert °C to °F. ZHA's default reporting for Analog Inputs is also at most every 30 s and only on a change of 1 or more.
+
+`zha_quirk.py` matches manufacturer `esphome` and model `zigbee-co2-sensor`. It replaces those entities with CO2, temperature and humidity sensors, and configures reporting for any change, at most every second. `zha-quirk.nix` packages it into `zhaCustomQuirks` with the other quirks. After deploying, reconfigure the device in ZHA (device page → ⋮ → Reconfigure) so the new reporting settings are written to it.

@@ -45,6 +45,7 @@
         zhaquirkSnzb09p = final.callPackage ./pkgs/zha-quirk-snzb09p.nix { };
         zhaCustomQuirks = final.callPackage ./pkgs/zha-custom-quirks.nix { };
         zigbeeCo2Sensor = final.callPackage ./pkgs/zigbee-co2-sensor { };
+        zhaquirkZigbeeCo2Sensor = final.callPackage ./pkgs/zigbee-co2-sensor/zha-quirk.nix { };
       };
 
       legacyPackages = forEachSystem pkgsFor;
