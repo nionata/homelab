@@ -1,6 +1,7 @@
 # Compiles the firmware and copies the flashable files to firmware/ at the repo
 # root. It's a script rather than a derivation because ESPHome downloads the
 # nRF Connect SDK and Zephyr toolchain into ~/.cache during the build.
+# TODO(#47): Build the firmware as a sandboxed derivation.
 #
 #   nix run .#zigbeeCo2Sensor
 {

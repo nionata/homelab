@@ -93,6 +93,8 @@ Those downloads need the network, and Nix only lets a build reach it when the ou
 
 The downloaded toolchain binaries are generic Linux builds. They run in the dev container and on NixOS hosts with `programs.nix-ld.enable`.
 
+TODO(#47): Fetch the downloads as separate fixed-output derivations and compile the firmware offline in a derivation.
+
 ## Build
 
 From anywhere in the repo:

@@ -43,6 +43,8 @@ jobs:
   # downloads the nRF Connect SDK and Zephyr toolchain during the build. See
   # pkgs/zigbee-co2-sensor/README.md. The downloads aren't cached, so every run
   # checks that they're still available.
+  # TODO(#47): Replace this job with a flake check once the firmware is a
+  # derivation.
   zigbee-co2-sensor-firmware:
     runs-on: ubuntu-latest
     steps:
