@@ -47,7 +47,25 @@ Flash layout with this bootloader:
 
 `bootloader: adafruit_nrf52_sd140_v6` in the YAML tells ESPHome to link the firmware at `0x26000` and to build the UF2 and DFU files for this layout. The SoftDevice version matters. S140 v7 is larger and moves the application start, so a board with v7 needs `adafruit_nrf52_sd140_v7`. The generic `adafruit` option doesn't reserve the SoftDevice region and ESPHome warns that the board might crash.
 
-The firmware doesn't use the SoftDevice. Zigbee comes from the nRF Connect SDK's own radio stack.
+The firmware doesn't use the SoftDevice. Zigbee comes from the nRF Connect SDK's own radio stack, which reaches the radio through Nordic's MPSL (`CONFIG_MPSL=y` in the build), not the SoftDevice.
+
+### Boot and interrupts
+
+Everything here is in ordinary flash. The nRF52840 has no ROM bootloader, unlike the RP2040 or ESP32. If the Adafruit bootloader were erased, USB flashing would stop working, and recovery would need the SWD pads and a debug probe. The board maker flashed the bootloader and SoftDevice over SWD at the factory. The UF2 files built here only cover `0x26000` up, so flashing never touches them.
+
+On reset:
+
+1. **Nordic's MBR** (Master Boot Record) runs first. It's the first 4 KB of the SoftDevice, at `0x00000`, where the CPU starts. It jumps to the bootloader address stored in the chip's UICR registers.
+2. **The Adafruit bootloader** checks for a double reset, the 1200-baud flag or a missing app. If any apply, it stays in UF2 or serial DFU mode. Otherwise it starts the app.
+3. **The firmware** starts at `0x26000`.
+
+The Cortex-M4 finds interrupt handlers through a table of addresses. After reset it reads that table from `0x0`, which is the MBR's. Nordic's MBR and SoftDevice forward interrupts down the chain, a design kept from the Cortex-M0 nRF51, which can't move the table. The M4 can move it with its VTOR register, and this firmware does. From the build:
+
+- `CONFIG_CPU_CORTEX_M_HAS_VTOR=y` and `CONFIG_SW_VECTOR_RELAY` unset in `zephyr/zephyr/.config`, so Zephyr uses VTOR rather than relaying through the MBR.
+- `_vector_start` is at `0x26000` in `zephyr.elf`, the start of the app region.
+- Zephyr's `z_prep_c()` (`arch/arm/core/cortex_m/prep_c.c`) calls `relocate_vector_table()` near the very start, after only an optional SoC hook. That sets `SCB->VTOR` to `_vector_start`.
+
+So from early in startup, interrupts go straight to this firmware's handlers, and the MBR's table is only used during the bootloader and the first steps of the app's startup.
 
 ### Board definition
 
@@ -67,26 +85,28 @@ ESPHome turns the YAML into C++, then builds it as a Zephyr application with the
 
 ### Nix
 
-Those downloads happen at build time, so the firmware isn't a derivation. Instead:
+Those downloads need the network, and Nix only lets a build reach it when the output's hash is known in advance. The firmware embeds its compile time, so its hash changes on every build. So the firmware isn't a derivation. Instead:
 
 - `default.nix` runs `esphome config` on the YAML offline and outputs it. It's in the flake's `checks`, so CI catches a config that a nixpkgs bump breaks.
-- `nix develop .#esphome` gives a shell with `esphome` and `git` for compiling and flashing.
+- `firmware.nix` is a script, run with `nix run .#zigbeeCo2SensorFirmware`, that compiles the firmware with Nix's `esphome` and `git`.
+- `nix develop .#esphome` gives a shell with the same tools for running ESPHome by hand.
 
 The downloaded toolchain binaries are generic Linux builds. They run in the dev container and on NixOS hosts with `programs.nix-ld.enable`.
 
 ## Build
 
-From the repo root:
+From anywhere in the repo:
 
 ```sh
-nix develop .#esphome
-esphome compile pkgs/zigbee-co2-sensor/zigbee-co2-sensor.yaml
+nix run .#zigbeeCo2SensorFirmware
 ```
 
-Outputs land in `pkgs/zigbee-co2-sensor/.esphome/build/zigbee-co2-sensor/.pioenvs/zigbee-co2-sensor/`:
+`firmware.nix` runs `esphome compile` and copies the results to `firmware/` at the repo root, which is gitignored:
 
-- `zephyr/zephyr.uf2`, for the UF2 drive
-- `firmware.zip`, a DFU package for `adafruit-nrfutil` over serial
+- `zigbee-co2-sensor.uf2`, for the UF2 drive
+- `zigbee-co2-sensor-dfu.zip`, a DFU package for `adafruit-nrfutil` over serial
+
+ESPHome's own build tree stays in `pkgs/zigbee-co2-sensor/.esphome/`. For other ESPHome commands, such as `esphome config`, use `nix develop .#esphome`.
 
 ## Flash
 
@@ -95,11 +115,18 @@ The dev container can't see USB devices, so flash from the Mac. macOS asks to al
 1. Put the board in UF2 mode. The board has no reset button. Short the RST and GND pins twice within about half a second, with tweezers or a jumper wire. A `NICENANO` drive mounts.
 2. Copy the UF2 file to it:
    ```sh
-   cp pkgs/zigbee-co2-sensor/.esphome/build/zigbee-co2-sensor/.pioenvs/zigbee-co2-sensor/zephyr/zephyr.uf2 /Volumes/NICENANO/
+   cp firmware/zigbee-co2-sensor.uf2 /Volumes/NICENANO/
    ```
    The board reboots into the new firmware when the copy finishes. macOS warns that the disk wasn't ejected properly, which is normal.
 
-Opening the serial port at 1200 baud (`stty -f /dev/cu.usbmodem* 1200`) also enters the bootloader, but in serial-only DFU mode with no drive. That mode works with `adafruit-nrfutil dfu serial --package firmware.zip`.
+Once this firmware is on the board, `dfu: true` gives a way in without touching the pins:
+
+```sh
+stty -f /dev/cu.usbmodem* 1200   # reboot into the UF2 drive
+stty -f /dev/cu.usbmodem* 2001   # reboot back into the app
+```
+
+With the factory firmware, 1200 baud instead enters serial-only DFU mode with no drive. That mode works with `adafruit-nrfutil dfu serial --package firmware/zigbee-co2-sensor-dfu.zip`.
 
 ## Logs
 

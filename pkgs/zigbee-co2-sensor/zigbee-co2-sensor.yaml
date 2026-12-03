@@ -14,6 +14,9 @@ nrf52:
   # Pro Micro / nice!nano clones ship the Adafruit bootloader with SoftDevice S140 v6.
   # Check INFO_UF2.TXT on the board's UF2 drive if flashing fails.
   bootloader: adafruit_nrf52_sd140_v6
+  # Opening the USB serial port at 1200 baud reboots into the UF2 bootloader
+  # drive, and at 2001 baud reboots back into the app.
+  dfu: true
 
 # USB serial logging (useful during initial setup and pairing)
 logger:
