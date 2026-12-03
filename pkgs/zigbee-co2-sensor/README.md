@@ -14,12 +14,14 @@ The nRF52840 has a built-in 2.4 GHz radio that speaks Zigbee (802.15.4) and Blue
 
 ### Wiring
 
-| SCD41 | Board pin | nRF52840 pin |
-|-------|-----------|--------------|
-| VCC | VCC | Switched by P0.13 |
-| GND | GND | |
-| SDA | D2 | P0.17 |
-| SCL | D3 | P0.20 |
+The board's silkscreen labels pins with the chip's own numbers, e.g. `017` for P0.17.
+
+| SCD41 | Board pin |
+|-------|-----------|
+| VCC | VCC (switched by P0.13) |
+| GND | GND |
+| SDA | 017 |
+| SCL | 020 |
 
 The board's VCC pin is the only 3.3 V output, and it's switched by P0.13. The firmware turns it on with a 10 s `interval`. With no sensor connected, the log shows `Communication failed` and `scd4x.sensor is marked FAILED`.
 
@@ -49,7 +51,7 @@ The firmware doesn't use the SoftDevice. Zigbee comes from the nRF Connect SDK's
 
 ### Board definition
 
-The YAML says `board: adafruit_itsybitsy_nrf52840`. ESPHome has no nice!nano board, and macOS reports the bootloader as an "Adafruit Feather nRF52840 Express". None of that matters because every pin in the YAML uses the chip's own `P0.xx` names, which are the same on any nRF52840. Board names like `D2` would map to different chip pins on different boards.
+The YAML says `board: adafruit_itsybitsy_nrf52840`. ESPHome has no nice!nano board, and macOS reports the bootloader as an "Adafruit Feather nRF52840 Express". None of that matters because every pin in the YAML uses the chip's own `P0.xx` names, which are the same on any nRF52840. Arduino-style names like `D2` map to different chip pins on different boards.
 
 ## Firmware toolchain
 

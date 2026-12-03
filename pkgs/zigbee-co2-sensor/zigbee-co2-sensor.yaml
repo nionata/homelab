@@ -32,7 +32,7 @@ zigbee:
     then:
       - logger.log: "Successfully joined Zigbee network!"
 
-# I2C pins matching Pro Micro nRF52840 D2 (P0.17) and D3 (P0.20)
+# I2C on the pins labeled 017 (P0.17) and 020 (P0.20)
 i2c:
   sda: P0.17
   scl: P0.20
@@ -43,9 +43,11 @@ sensor:
   - platform: scd4x
     id: scd41_sensor
     address: 0x62
-    update_interval: 60s
-    # Low-power periodic mode takes a reading every 30s, reducing self-heating
-    measurement_mode: low_power_periodic
+    # Read each new measurement as soon as the sensor produces it
+    update_interval: 5s
+    # Periodic mode measures every 5s. It's USB powered, so the extra power draw
+    # doesn't matter, but the sensor heats itself more than in low_power_periodic.
+    measurement_mode: periodic
     # Default 4°C offset compensates for internal chip heat; adjust after 24h against a known thermometer
     temperature_offset: 4.0
     # Keeps baseline calibrated at 400 ppm assuming room gets fresh outdoor air at least once a week
