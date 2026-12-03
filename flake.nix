@@ -44,6 +44,7 @@
         zhaquirkSnzb04pr2 = final.callPackage ./pkgs/zha-quirk-snzb04pr2.nix { };
         zhaquirkSnzb09p = final.callPackage ./pkgs/zha-quirk-snzb09p.nix { };
         zhaCustomQuirks = final.callPackage ./pkgs/zha-custom-quirks.nix { };
+        zigbeeCo2Sensor = final.callPackage ./pkgs/zigbee-co2-sensor { };
       };
 
       legacyPackages = forEachSystem pkgsFor;
@@ -56,6 +57,17 @@
             clippy
             # This brings in rust source for rust-analyzer
             rustc
+          ];
+        };
+
+        # ESPHome firmware, e.g. pkgs/zigbee-co2-sensor. Compiling nRF52 targets downloads the
+        # nRF Connect SDK and Zephyr toolchain into ~/.cache, so builds happen
+        # here rather than in a derivation.
+        esphome = (pkgsFor system).mkShell {
+          packages = with (pkgsFor system); [
+            esphome
+            # west clones the nRF Connect SDK with git
+            git
           ];
         };
       });
@@ -117,6 +129,8 @@
       checks = {
         x86_64-linux = {
           devShell = self.devShells.x86_64-linux.default;
+          esphomeDevShell = self.devShells.x86_64-linux.esphome;
+          inherit (pkgsFor "x86_64-linux") zigbeeCo2Sensor;
           homemac = self.nixosConfigurations.homemac.config.system.build.toplevel;
         };
         aarch64-linux = {
@@ -124,6 +138,8 @@
           # ubootRenegade is broken in CI (Error 126 cross-compilation issue)
           # inherit (pkgsFor "aarch64-linux") ubootRenegade;
           devShell = self.devShells.aarch64-linux.default;
+          esphomeDevShell = self.devShells.aarch64-linux.esphome;
+          inherit (pkgsFor "aarch64-linux") zigbeeCo2Sensor;
           homepi = self.nixosConfigurations.homepi.config.system.build.toplevel;
           # homeroc = self.nixosConfigurations.homeroc.config.system.build.toplevel;
           orbvm = self.nixosConfigurations.orbvm.config.system.build.toplevel;

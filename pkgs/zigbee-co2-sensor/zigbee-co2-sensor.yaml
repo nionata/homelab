@@ -1,0 +1,80 @@
+esphome:
+  name: zigbee-co2-sensor
+  friendly_name: "Zigbee CO2 Sensor"
+
+nrf52:
+  board: adafruit_itsybitsy_nrf52840
+  # Pro Micro / nice!nano clones ship the Adafruit bootloader with SoftDevice S140 v6.
+  # Check INFO_UF2.TXT on the board's UF2 drive if flashing fails.
+  bootloader: adafruit_nrf52_sd140_v6
+
+# USB serial logging (useful during initial setup and pairing)
+logger:
+  level: DEBUG
+
+# Enable the switched 3.3V VCC output pin on Pro Micro / Nice!Nano clones
+output:
+  - platform: gpio
+    pin: P0.13
+    id: ext_vcc_power
+
+interval:
+  - interval: 10s
+    then:
+      - output.turn_on: ext_vcc_power
+
+# Native Zigbee End Device setup (requires ESPHome 2026.1+)
+zigbee:
+  router: false
+  # Powered over USB
+  power_source: DC_SOURCE
+  on_join:
+    then:
+      - logger.log: "Successfully joined Zigbee network!"
+
+# I2C pins matching Pro Micro nRF52840 D2 (P0.17) and D3 (P0.20)
+i2c:
+  sda: P0.17
+  scl: P0.20
+  scan: true
+
+# SCD41 Sensor Configuration
+sensor:
+  - platform: scd4x
+    id: scd41_sensor
+    address: 0x62
+    update_interval: 60s
+    # Low-power periodic mode takes a reading every 30s, reducing self-heating
+    measurement_mode: low_power_periodic
+    # Default 4°C offset compensates for internal chip heat; adjust after 24h against a known thermometer
+    temperature_offset: 4.0
+    # Keeps baseline calibrated at 400 ppm assuming room gets fresh outdoor air at least once a week
+    automatic_self_calibration: true
+    # Optional: set your local elevation in meters (e.g., 15) for more accurate ppm readings
+    altitude_compensation: 0m
+
+    co2:
+      name: "CO2"
+      unit_of_measurement: "ppm"
+      accuracy_decimals: 0
+      filters:
+        # Smooths minor single-sample noise and avoids spamming Zigbee on tiny 1-2 ppm jitter
+        - sliding_window_moving_average:
+            window_size: 3
+            send_every: 1
+        - delta: 5.0
+
+    temperature:
+      name: "Temperature"
+      unit_of_measurement: "°C"
+      accuracy_decimals: 1
+      filters:
+        - delta: 0.2
+
+    humidity:
+      name: "Humidity"
+      unit_of_measurement: "%"
+      accuracy_decimals: 1
+      filters:
+        - delta: 0.5
+
