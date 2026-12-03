@@ -1,6 +1,13 @@
 esphome:
   name: zigbee-co2-sensor
   friendly_name: "Zigbee CO2 Sensor"
+  # Turn VCC on after the GPIO outputs are set up (priority 800), which drives
+  # P0.13 low. It has to be before the SCD41 driver (priority 600) talks to the
+  # sensor 1s into boot. The driver never retries if the sensor is unpowered.
+  on_boot:
+    priority: 700
+    then:
+      - output.turn_on: ext_vcc_power
 
 nrf52:
   board: adafruit_itsybitsy_nrf52840
@@ -17,11 +24,11 @@ output:
   - platform: gpio
     pin: P0.13
     id: ext_vcc_power
-
-interval:
-  - interval: 10s
-    then:
-      - output.turn_on: ext_vcc_power
+  # Blue status LED on nice!nano clones. ESPHome drives outputs low at boot,
+  # so declaring it keeps the LED off.
+  - platform: gpio
+    pin: P0.15
+    id: status_led
 
 # Native Zigbee End Device setup (requires ESPHome 2026.1+)
 zigbee:

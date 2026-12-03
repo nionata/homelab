@@ -23,7 +23,7 @@ The board's silkscreen labels pins with the chip's own numbers, e.g. `017` for P
 | SDA | 017 |
 | SCL | 020 |
 
-The board's VCC pin is the only 3.3 V output, and it's switched by P0.13. The firmware turns it on with a 10 s `interval`. With no sensor connected, the log shows `Communication failed` and `scd4x.sensor is marked FAILED`.
+The board's VCC pin is the only 3.3 V output, and it's switched by P0.13. ESPHome drives it low while setting up outputs, so `on_boot` turns it back on before the SCD41 driver's first command, 1 s into boot. If the sensor is unpowered then, or not connected, the log shows `Communication failed` and `scd4x.sensor is marked FAILED`, and the driver doesn't retry until the next boot.
 
 ## Bootloader
 
