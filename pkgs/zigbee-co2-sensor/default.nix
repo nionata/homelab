@@ -1,24 +1,35 @@
+# Compiles the firmware and copies the flashable files to firmware/ at the repo
+# root. It's a script rather than a derivation because ESPHome downloads the
+# nRF Connect SDK and Zephyr toolchain into ~/.cache during the build.
+#
+#   nix run .#zigbeeCo2Sensor
 {
-  lib,
-  runCommand,
+  writeShellApplication,
   esphome,
+  git,
 }:
+writeShellApplication {
+  name = "zigbee-co2-sensor-firmware";
+  runtimeInputs = [
+    esphome
+    # west clones the nRF Connect SDK with git
+    git
+  ];
+  text = ''
+    root=$(git rev-parse --show-toplevel)
+    dir="$root/pkgs/zigbee-co2-sensor"
+    name=zigbee-co2-sensor
 
-# Validates the ESPHome config offline and outputs it. Compiling the firmware
-# isn't a derivation because ESPHome downloads the nRF Connect SDK and Zephyr
-# toolchain into ~/.cache. Build it from the esphome dev shell instead.
-runCommand "zigbee-co2-sensor"
-  {
-    nativeBuildInputs = [ esphome ];
-    meta = {
-      description = "ESPHome config for an nRF52840 Zigbee CO2 sensor";
-      homepage = "https://github.com/nionata/homelab";
-      license = lib.licenses.mit;
-    };
-  }
-  ''
-    export HOME=$TMPDIR
-    cp ${./zigbee-co2-sensor.yaml} zigbee-co2-sensor.yaml
-    esphome config zigbee-co2-sensor.yaml > /dev/null
-    install -Dm644 zigbee-co2-sensor.yaml $out/zigbee-co2-sensor.yaml
-  ''
+    esphome compile "$dir/$name.yaml"
+
+    build="$dir/.esphome/build/$name/.pioenvs/$name"
+    out="$root/firmware"
+    mkdir -p "$out"
+    cp "$build/zephyr/zephyr.uf2" "$out/$name.uf2"
+    cp "$build/firmware.zip" "$out/$name-dfu.zip"
+
+    echo
+    echo "UF2 for the bootloader drive: $out/$name.uf2"
+    echo "DFU package for adafruit-nrfutil: $out/$name-dfu.zip"
+  '';
+}

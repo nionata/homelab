@@ -6,5 +6,5 @@ target
 
 .hass*
 
-# Flashable firmware copied out by nix run .#zigbeeCo2SensorFirmware
+# Flashable firmware copied out by nix run .#zigbeeCo2Sensor
 /firmware/

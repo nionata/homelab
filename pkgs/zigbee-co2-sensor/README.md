@@ -87,8 +87,8 @@ ESPHome turns the YAML into C++, then builds it as a Zephyr application with the
 
 Those downloads need the network, and Nix only lets a build reach it when the output's hash is known in advance. The firmware embeds its compile time, so its hash changes on every build. So the firmware isn't a derivation. Instead:
 
-- `default.nix` runs `esphome config` on the YAML offline and outputs it. It's in the flake's `checks`, so CI catches a config that a nixpkgs bump breaks.
-- `firmware.nix` is a script, run with `nix run .#zigbeeCo2SensorFirmware`, that compiles the firmware with Nix's `esphome` and `git`.
+- `default.nix` is a script, run with `nix run .#zigbeeCo2Sensor`, that compiles the firmware with Nix's `esphome` and `git`.
+- `config.nix` (`zigbeeCo2SensorConfig`) runs `esphome config` on the YAML offline and outputs it. It's in the flake's `checks`, so CI catches a config that a nixpkgs bump breaks.
 - `nix develop .#esphome` gives a shell with the same tools for running ESPHome by hand.
 
 The downloaded toolchain binaries are generic Linux builds. They run in the dev container and on NixOS hosts with `programs.nix-ld.enable`.
@@ -98,10 +98,10 @@ The downloaded toolchain binaries are generic Linux builds. They run in the dev 
 From anywhere in the repo:
 
 ```sh
-nix run .#zigbeeCo2SensorFirmware
+nix run .#zigbeeCo2Sensor
 ```
 
-`firmware.nix` runs `esphome compile` and copies the results to `firmware/` at the repo root, which is gitignored:
+`default.nix` runs `esphome compile` and copies the results to `firmware/` at the repo root, which is gitignored:
 
 - `zigbee-co2-sensor.uf2`, for the UF2 drive
 - `zigbee-co2-sensor-dfu.zip`, a DFU package for `adafruit-nrfutil` over serial

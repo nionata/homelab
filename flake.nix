@@ -45,7 +45,7 @@
         zhaquirkSnzb09p = final.callPackage ./pkgs/zha-quirk-snzb09p.nix { };
         zhaCustomQuirks = final.callPackage ./pkgs/zha-custom-quirks.nix { };
         zigbeeCo2Sensor = final.callPackage ./pkgs/zigbee-co2-sensor { };
-        zigbeeCo2SensorFirmware = final.callPackage ./pkgs/zigbee-co2-sensor/firmware.nix { };
+        zigbeeCo2SensorConfig = final.callPackage ./pkgs/zigbee-co2-sensor/config.nix { };
         zhaquirkZigbeeCo2Sensor = final.callPackage ./pkgs/zigbee-co2-sensor/zha-quirk.nix { };
       };
 
@@ -132,7 +132,7 @@
         x86_64-linux = {
           devShell = self.devShells.x86_64-linux.default;
           esphomeDevShell = self.devShells.x86_64-linux.esphome;
-          inherit (pkgsFor "x86_64-linux") zigbeeCo2Sensor;
+          inherit (pkgsFor "x86_64-linux") zigbeeCo2Sensor zigbeeCo2SensorConfig;
           homemac = self.nixosConfigurations.homemac.config.system.build.toplevel;
         };
         aarch64-linux = {
@@ -141,7 +141,7 @@
           # inherit (pkgsFor "aarch64-linux") ubootRenegade;
           devShell = self.devShells.aarch64-linux.default;
           esphomeDevShell = self.devShells.aarch64-linux.esphome;
-          inherit (pkgsFor "aarch64-linux") zigbeeCo2Sensor;
+          inherit (pkgsFor "aarch64-linux") zigbeeCo2Sensor zigbeeCo2SensorConfig;
           homepi = self.nixosConfigurations.homepi.config.system.build.toplevel;
           # homeroc = self.nixosConfigurations.homeroc.config.system.build.toplevel;
           orbvm = self.nixosConfigurations.orbvm.config.system.build.toplevel;
