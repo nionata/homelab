@@ -5,6 +5,7 @@
   home-assistant,
   zhaquirkSnzb04pr2,
   zhaquirkSnzb09p,
+  zhaquirkZigbeeCo2Sensor,
 }:
 let
   # Same zigpy/zha-quirks that Home Assistant runs, so the import check is meaningful.
@@ -17,6 +18,8 @@ symlinkJoin {
     zhaquirkSnzb04pr2
     # Siren start/stop, sound, volume, and duration over 0xFC11
     zhaquirkSnzb09p
+    # Device classes and reporting for the ESPHome CO2 sensor
+    zhaquirkZigbeeCo2Sensor
   ];
 
   # ZHA logs and skips a quirk that fails to import, leaving the device on its

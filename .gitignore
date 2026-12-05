@@ -5,3 +5,7 @@ result
 target
 
 .hass*
+
+# Flashable firmware and ESPHome build tree from nix run .#zigbeeCo2Sensor
+/firmware/
+/.esphome/
