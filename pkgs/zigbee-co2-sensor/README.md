@@ -1,6 +1,6 @@
 # Zigbee CO2 Sensor
 
-A USB-powered CO2, temperature and humidity sensor that joins ZHA as a Zigbee end device. It runs custom ESPHome firmware on an nRF52840 board using ESPHome's native Zigbee support. See [#42](https://github.com/nionata/homelab/issues/42).
+A USB-powered CO2, temperature and humidity sensor that joins ZHA as a Zigbee end device. It runs custom ESPHome firmware on an nRF52840 board using ESPHome's native Zigbee support.
 
 ## Hardware
 
@@ -9,8 +9,6 @@ A USB-powered CO2, temperature and humidity sensor that joins ZHA as a Zigbee en
 | Board | Pro Micro nRF52840, a nice!nano clone ([Amazon](https://www.amazon.com/gp/product/B0CYLNZ6V4)) |
 | Sensor | Sensirion SCD41 breakout, I²C address `0x62` ([Amazon](https://www.amazon.com/gp/product/B0C622SS34)) |
 | Power | USB-C |
-
-The nRF52840 has a built-in 2.4 GHz radio that speaks Zigbee (802.15.4) and Bluetooth, so no extra radio chip is needed.
 
 ### Wiring
 
@@ -59,17 +57,11 @@ On reset:
 2. **The Adafruit bootloader** checks for a double reset, the 1200-baud flag or a missing app. If any apply, it stays in UF2 or serial DFU mode. Otherwise it starts the app.
 3. **The firmware** starts at `0x26000`.
 
-The Cortex-M4 finds interrupt handlers through a table of addresses. After reset it reads that table from `0x0`, which is the MBR's. Nordic's MBR and SoftDevice forward interrupts down the chain, a design kept from the Cortex-M0 nRF51, which can't move the table. The M4 can move it with its VTOR register, and this firmware does. From the build:
-
-- `CONFIG_CPU_CORTEX_M_HAS_VTOR=y` and `CONFIG_SW_VECTOR_RELAY` unset in `zephyr/zephyr/.config`, so Zephyr uses VTOR rather than relaying through the MBR.
-- `_vector_start` is at `0x26000` in `zephyr.elf`, the start of the app region.
-- Zephyr's `z_prep_c()` (`arch/arm/core/cortex_m/prep_c.c`) calls `relocate_vector_table()` near the very start, after only an optional SoC hook. That sets `SCB->VTOR` to `_vector_start`.
-
-So from early in startup, interrupts go straight to this firmware's handlers, and the MBR's table is only used during the bootloader and the first steps of the app's startup.
+After reset, the Cortex-M4 reads its interrupt table from `0x0`, which is the MBR's. Nordic's MBR can forward interrupts to the app, a design kept from the nRF51, whose Cortex-M0 can't move the table. This firmware doesn't rely on that. Early in startup, Zephyr's `z_prep_c()` points the M4's VTOR register at the firmware's own table at `0x26000` (`CONFIG_SW_VECTOR_RELAY` is off in the build).
 
 ### Board definition
 
-The YAML says `board: adafruit_itsybitsy_nrf52840`. ESPHome has no nice!nano board, and macOS reports the bootloader as an "Adafruit Feather nRF52840 Express". None of that matters because every pin in the YAML uses the chip's own `P0.xx` names, which are the same on any nRF52840. Arduino-style names like `D2` map to different chip pins on different boards.
+ESPHome has no nice!nano board, so the YAML uses `adafruit_itsybitsy_nrf52840`. That's harmless because every pin uses the chip's own `P0.xx` names, which are the same on any nRF52840. Board-specific names like `D2` aren't.
 
 ## Firmware toolchain
 
@@ -85,10 +77,10 @@ ESPHome turns the YAML into C++, then builds it as a Zephyr application with the
 
 ### Nix
 
-Those downloads need the network, and Nix only lets a build reach it when the output's hash is known in advance. The firmware embeds its compile time, so its hash changes on every build. So the firmware isn't a derivation. Instead:
+The firmware isn't a derivation, because those downloads need the network inside the build. Instead:
 
-- `default.nix` is a script, run with `nix run .#zigbeeCo2Sensor`, that compiles the firmware with Nix's `esphome` and `git`.
-- `config.nix` (`zigbeeCo2SensorConfig`) runs `esphome config` on the YAML offline and outputs it. It's in the flake's `checks`, so CI catches a config that a nixpkgs bump breaks.
+- `default.nix` is a script that compiles the YAML from `config.nix`'s output with Nix's `esphome`, so it only builds a validated config.
+- `config.nix` runs `esphome config` offline. It's a flake check, so CI catches a config that a nixpkgs bump breaks.
 - `nix develop .#esphome` gives a shell with the same tools for running ESPHome by hand.
 
 The downloaded toolchain binaries are generic Linux builds. They run in the dev container and on NixOS hosts with `programs.nix-ld.enable`.
@@ -97,18 +89,16 @@ TODO(#47): Fetch the downloads as separate fixed-output derivations and compile 
 
 ## Build
 
-From anywhere in the repo:
+From the repo root:
 
 ```sh
 nix run .#zigbeeCo2Sensor
 ```
 
-`default.nix` runs `esphome compile` and copies the results to `firmware/` at the repo root, which is gitignored:
+It writes to `firmware/`, with ESPHome's build tree in `.esphome/`. Both are gitignored.
 
 - `zigbee-co2-sensor.uf2`, for the UF2 drive
 - `zigbee-co2-sensor-dfu.zip`, a DFU package for `adafruit-nrfutil` over serial
-
-ESPHome's own build tree stays in `pkgs/zigbee-co2-sensor/.esphome/`. For other ESPHome commands, such as `esphome config`, use `nix develop .#esphome`.
 
 ## Flash
 
@@ -128,15 +118,13 @@ stty -f /dev/cu.usbmodem* 1200   # reboot into the UF2 drive
 stty -f /dev/cu.usbmodem* 2001   # reboot back into the app
 ```
 
-With the factory firmware, 1200 baud instead enters serial-only DFU mode with no drive. That mode works with `adafruit-nrfutil dfu serial --package firmware/zigbee-co2-sensor-dfu.zip`.
-
 ## Logs
-
-The firmware logs over USB serial. Zephyr ends lines with a bare line feed, so `screen` draws them as a staircase. `cat` displays them correctly:
 
 ```sh
 cat /dev/cu.usbmodem*
 ```
+
+If lines step across the screen like a staircase, the terminal was left in raw mode, e.g. by `screen`. Run `stty sane` or open a new tab.
 
 ## Pairing
 
@@ -144,6 +132,6 @@ Put ZHA into pairing mode. Once the board joins, the log shows `Successfully joi
 
 ### ZHA quirk
 
-ESPHome exposes each sensor as a generic Zigbee Analog Input without an application type, so on its own ZHA shows them as plain numbers with no device class. Home Assistant then can't convert °C to °F. ZHA's default reporting for Analog Inputs is also at most every 30 s and only on a change of 1 or more.
+ESPHome exposes each sensor as a generic Analog Input, so ZHA gives them no device class, and Home Assistant can't convert °C to °F. ZHA also only asks Analog Inputs to report every 30 s, on a change of 1 or more.
 
 `zha_quirk.py` matches manufacturer `esphome` and model `zigbee-co2-sensor`. It replaces those entities with CO2, temperature and humidity sensors, and configures reporting for any change, at most every second. `zha-quirk.nix` packages it into `zhaCustomQuirks` with the other quirks. After deploying, reconfigure the device in ZHA (device page → ⋮ → Reconfigure) so the new reporting settings are written to it.

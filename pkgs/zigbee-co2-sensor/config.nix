@@ -4,9 +4,7 @@
   esphome,
 }:
 
-# Validates the ESPHome config offline and outputs it. Compiling the firmware
-# isn't a derivation because ESPHome downloads the nRF Connect SDK and Zephyr
-# toolchain into ~/.cache. Build it from the esphome dev shell instead.
+# Validates the ESPHome config offline and outputs it.
 runCommand "zigbee-co2-sensor-config"
   {
     nativeBuildInputs = [ esphome ];
