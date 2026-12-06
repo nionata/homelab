@@ -122,6 +122,50 @@
       target:
         entity_id: scene.closing_time
 
+# Arm and disarm Alarmo from the button without a code. A code would have to be
+# checked in here, and this repo is public. Instead these fire the event that
+# Alarmo handles for actionable phone notifications, which skips the code by
+# design (alarmo/__init__.py, register_events). It only works with a single
+# Alarmo area. Arming still goes through Alarmo's open-sensor check.
+- id: button_arm_alarm_home
+  alias: Button - Arm alarm home
+  triggers:
+    - trigger: device
+      domain: zha
+      device_id: d719992b1f85e2af09603f3995b04c89
+      type: remote_button_short_press
+      subtype: button_3
+  actions:
+    - event: mobile_app_notification_action
+      event_data:
+        action: ALARMO_ARM_HOME
+
+- id: button_arm_alarm_away
+  alias: Button - Arm alarm away
+  triggers:
+    - trigger: device
+      domain: zha
+      device_id: d719992b1f85e2af09603f3995b04c89
+      type: remote_button_double_press
+      subtype: button_3
+  actions:
+    - event: mobile_app_notification_action
+      event_data:
+        action: ALARMO_ARM_AWAY
+
+- id: button_disarm_alarm
+  alias: Button - Disarm alarm
+  triggers:
+    - trigger: device
+      domain: zha
+      device_id: d719992b1f85e2af09603f3995b04c89
+      type: remote_button_long_press
+      subtype: button_3
+  actions:
+    - event: mobile_app_notification_action
+      event_data:
+        action: ALARMO_DISARM
+
 # SNZB-04PR2 on the door. "on" means open. Matching both states exactly skips
 # flips to and from unavailable when the sensor drops off or rejoins. The
 # sensor's current state picks door-open.flac or door-closed.flac in
