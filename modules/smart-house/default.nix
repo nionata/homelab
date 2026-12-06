@@ -176,9 +176,19 @@ in
         "logbook"
         # Talks to the local Piper text-to-speech server
         "wyoming"
+        # Only for its Python deps (paho-mqtt), which Alarmo imports. MQTT itself
+        # stays unconfigured, so HA doesn't load it.
+        "mqtt"
       ]
       # Local sound through MPD
       ++ lib.optional hasAudio "mpd";
+
+      customComponents = [
+        # Alarm system: modes, sensors, delays, codes, and actions. Added once in
+        # the UI, then configured from its own panel. See ./README.md. It
+        # imports HA's mqtt component at load, so "mqtt" is in extraComponents.
+        pkgs.home-assistant-custom-components.alarmo
+      ];
 
       config = {
         homeassistant = {
@@ -219,18 +229,6 @@ in
             value = removeAttrs helper [ "id" ];
           }) (lib.importJSON ./input_datetime.json).data.items
         );
-
-        alarm_control_panel = [
-          {
-            platform = "manual";
-            name = "Home Alarm";
-            code = "1234";
-            code_arm_required = false;
-            arming_time = 10;
-            delay_time = 10;
-            trigger_time = 120;
-          }
-        ];
 
         # Declarative automations, scenes, and scripts live as YAML next to this file.
         # Same format the UI writes, so entries can be checked in verbatim.
