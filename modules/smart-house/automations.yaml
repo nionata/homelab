@@ -42,7 +42,7 @@
         color_temp_kelvin: 2000
         brightness_pct: 25
     - delay:
-        hours: 1
+        hours: 2
     - action: light.turn_off
       target:
         entity_id: light.bedroom_hatch2
