@@ -97,7 +97,7 @@ in
     ]
     # The tones folder is a read-only link into the store. L+ replaces it on
     # every boot and switch, so new chimes take effect.
-    ++ lib.optional hasAudio "L+ /var/lib/hass/media/tones - - - - ${pkgs.doorChimes}";
+    ++ lib.optional hasAudio "L+ /var/lib/hass/media/tones - - - - ${pkgs.tones}";
 
     # Local sound. MPD plays to the sound card and HA controls it through the
     # mpd integration. For media (TTS, files in /var/lib/hass/media) HA hands

@@ -125,7 +125,7 @@
 # SNZB-04PR2 on the door. "on" means open. Matching both states exactly skips
 # flips to and from unavailable when the sensor drops off or rejoins. The
 # sensor's current state picks door-open.flac or door-closed.flac in
-# /var/lib/hass/media/tones, which default.nix links to the doorChimes package.
+# /var/lib/hass/media/tones, which default.nix links to the tones package.
 # The state works for a manual Run too, where there is no trigger.
 - id: door_chime
   alias: Door Chime
