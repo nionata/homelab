@@ -41,6 +41,11 @@
         transition: 300
         color_temp_kelvin: 2000
         brightness_pct: 25
+    - delay:
+        hours: 1
+    - action: light.turn_off
+      target:
+        entity_id: light.bedroom_hatch2
 
 - id: device_offline_alert
   alias: Device Offline Alert
