@@ -122,9 +122,11 @@
       target:
         entity_id: scene.closing_time
 
-# SNZB-04PR2 on the door. "on" means open. Starting from "off" skips the
-# unavailable -> on flip when the sensor rejoins. The chime is linked into
-# /var/lib/hass/media by default.nix.
+# SNZB-04PR2 on the door. "on" means open. Matching both states exactly skips
+# flips to and from unavailable when the sensor drops off or rejoins. The
+# sensor's current state picks door-open.flac or door-closed.flac in
+# /var/lib/hass/media/tones, which default.nix links to the doorChimes package.
+# The state works for a manual Run too, where there is no trigger.
 - id: door_chime
   alias: Door Chime
   triggers:
@@ -132,6 +134,10 @@
       entity_id: binary_sensor.sonoff_snzb_04pr2
       from: "off"
       to: "on"
+    - trigger: state
+      entity_id: binary_sensor.sonoff_snzb_04pr2
+      from: "on"
+      to: "off"
   actions:
     # Set every time so loudness never depends on what last played. MPD's
     # software volume is exponential, so 0.7 is about -11 dB.
@@ -144,5 +150,5 @@
       target:
         entity_id: media_player.rack_homemac
       data:
-        media_content_id: media-source://media_source/local/door-chime.flac
+        media_content_id: "media-source://media_source/local/tones/door-{{ 'open' if is_state('binary_sensor.sonoff_snzb_04pr2', 'on') else 'closed' }}.flac"
         media_content_type: music

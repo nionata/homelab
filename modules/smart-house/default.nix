@@ -95,8 +95,9 @@ in
       "C /var/lib/hass/.storage/lovelace.dashboard_home 0644 hass hass - ${./dashboards/home.json}"
       "C /var/lib/hass/.storage/lovelace.map 0644 hass hass - ${./dashboards/map.json}"
     ]
-    # L+ replaces the link on every boot and switch, so a new chime takes effect.
-    ++ lib.optional hasAudio "L+ /var/lib/hass/media/door-chime.flac - - - - ${pkgs.doorChime}";
+    # The tones folder is a read-only link into the store. L+ replaces it on
+    # every boot and switch, so new chimes take effect.
+    ++ lib.optional hasAudio "L+ /var/lib/hass/media/tones - - - - ${pkgs.doorChimes}";
 
     # Local sound. MPD plays to the sound card and HA controls it through the
     # mpd integration. For media (TTS, files in /var/lib/hass/media) HA hands
@@ -115,6 +116,15 @@ in
         }
       ];
     };
+
+    # Consume mode drops each song from the queue once it has played, so
+    # nothing is left as the current song. HA signs /media URLs with a secret
+    # that is regenerated on every start. After an HA restart it would ask MPD
+    # for the artwork of a leftover song, the stale signature is rejected, and
+    # MPD falls back to probing cover.*, which logs failed logins. See
+    # home-assistant/core#191832. Set on every start rather than relying on
+    # /var/lib/mpd/state, so the setting comes from config.
+    systemd.services.mpd.postStart = lib.mkIf hasAudio "${lib.getExe pkgs.mpc} -q --host 127.0.0.1 consume on";
 
     # Piper text-to-speech, served to HA over the Wyoming protocol. Only HA
     # uses it, so it binds to localhost. Zeroconf advertises the bind address,
