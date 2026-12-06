@@ -7,6 +7,7 @@
 }:
 let
   cfg = config.homelab.smartHouse;
+  hasAudio = cfg.audioDevice != null;
 
   # pyatv with its AirPlay ports pinned (see the airplay*Port options)
   packageOverrides = _: super: {
@@ -50,6 +51,16 @@ in
         ${airplayPortNote}'';
       default = 6021;
     };
+
+    audioDevice = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      description = ''
+        ALSA PCM for local sound (door chime, TTS). When set, MPD plays to it
+        and HA drives MPD as a media player. List PCMs with `aplay -L`.
+      '';
+      default = null;
+      example = "default:CARD=PCH";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -83,7 +94,27 @@ in
       "C /var/lib/hass/.storage/lovelace_dashboards 0644 hass hass - ${./dashboards/registry.json}"
       "C /var/lib/hass/.storage/lovelace.dashboard_home 0644 hass hass - ${./dashboards/home.json}"
       "C /var/lib/hass/.storage/lovelace.map 0644 hass hass - ${./dashboards/map.json}"
-    ];
+    ]
+    # L+ replaces the link on every boot and switch, so a new chime takes effect.
+    ++ lib.optional hasAudio "L+ /var/lib/hass/media/door-chime.flac - - - - ${pkgs.doorChime}";
+
+    # Local sound. MPD plays to the sound card and HA controls it through the
+    # mpd integration. For media (TTS, files in /var/lib/hass/media) HA hands
+    # MPD a signed URL to its own web server, and MPD streams from there. MPD
+    # listens on localhost only.
+    services.mpd = lib.mkIf hasAudio {
+      enable = true;
+      settings.audio_output = [
+        {
+          type = "alsa";
+          name = "Speakers";
+          device = cfg.audioDevice;
+          # MPD scales the audio itself when HA sets the volume. The card's
+          # mixer controls are never changed, so they keep their boot levels.
+          mixer_type = "software";
+        }
+      ];
+    };
 
     # Piper text-to-speech, served to HA over the Wyoming protocol. Only HA
     # uses it, so it binds to localhost. Zeroconf advertises the bind address,
@@ -135,7 +166,9 @@ in
         "logbook"
         # Talks to the local Piper text-to-speech server
         "wyoming"
-      ];
+      ]
+      # Local sound through MPD
+      ++ lib.optional hasAudio "mpd";
 
       config = {
         homeassistant = {

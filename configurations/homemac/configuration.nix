@@ -1,6 +1,6 @@
 # Configuration for a MacBook Pro 11,4 (Mid 2015, 15") run as a headless server
 
-{ ... }:
+{ pkgs, ... }:
 
 let
   # homepi over Tailscale
@@ -19,13 +19,35 @@ in
   # Blank the built-in display after 5 minutes idle at the console.
   boot.kernelParams = [ "consoleblank=300" ];
 
+  # Set the sound card's mixer at boot. Mixer state isn't persisted, and the
+  # driver brings Master up muted at 0. Every stage sits at 0 dB here, so
+  # loudness is set by the player (MPD's volume from HA).
+  systemd.services.speaker-mixer = {
+    description = "Set built-in speaker mixer levels";
+    wantedBy = [ "sound.target" ];
+    after = [ "sound.target" ];
+    serviceConfig.Type = "oneshot";
+    path = [ pkgs.alsa-utils ];
+    script = ''
+      for control in Master Speaker "Bass Speaker" Headphone; do
+        # Prints the control's resulting state to the journal
+        amixer -c PCH sset "$control" 0dB unmute
+      done
+    '';
+  };
+
   # Machine must always be on. Closing the lid must not suspend the server.
   services.logind.settings.Login.HandleLidSwitch = "ignore";
 
   homelab = {
     enable = true;
     hostName = "homemac";
-    smartHouse.enable = true;
+    smartHouse = {
+      enable = true;
+      # Built-in speakers (Cirrus CS4208). The HDA default PCM goes through
+      # dmix, so other players can share the card later.
+      audioDevice = "default:CARD=PCH";
+    };
     # Plugged in 24/7, so the battery is only a UPS. Lithium-ion ages least
     # when held around half charge.
     batteryChargeLimit = {

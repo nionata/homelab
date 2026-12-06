@@ -47,6 +47,7 @@
         zigbeeCo2Sensor = final.callPackage ./pkgs/zigbee-co2-sensor { };
         zigbeeCo2SensorConfig = final.callPackage ./pkgs/zigbee-co2-sensor/config.nix { };
         zhaquirkZigbeeCo2Sensor = final.callPackage ./pkgs/zigbee-co2-sensor/zha-quirk.nix { };
+        doorChime = final.callPackage ./pkgs/door-chime.nix { };
       };
 
       legacyPackages = forEachSystem pkgsFor;

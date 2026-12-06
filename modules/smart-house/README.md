@@ -21,4 +21,5 @@ Steps that still happen in the HA UI after deploying to a host with no existing 
 7. Configure the mobile app
 8. Plug in the zigbee USB device and register devices
 9. Approve the discovered Piper (Wyoming Protocol) device. Then pick Piper as the text-to-speech engine under Settings → Voice assistants.
-10. Set the time helpers (Hatch Alarm Time, Weekday Coffee Time, Weekend Coffee Time). They start at 00:00.
+10. Add the Music Player Daemon integration with host `127.0.0.1`. The door chime automation expects it as `media_player.rack_homemac`.
+11. Set the time helpers (Hatch Alarm Time, Weekday Coffee Time, Weekend Coffee Time). They start at 00:00.
