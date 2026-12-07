@@ -220,26 +220,25 @@ in
           }) (lib.importJSON ./input_datetime.json).data.items
         );
 
-        # The alarm is a state machine only. What arms it, trips it, and what
-        # happens on each state is in automations.yaml. No code: the button
-        # disarms without one, and anyone who can open HA is trusted.
+        # A state machine only. automations.yaml drives it. No code: the button
+        # disarms without one, and HA users are trusted.
         alarm_control_panel = [
           {
             platform = "manual";
             name = "Home Alarm";
             unique_id = "home_alarm";
-            # Defaults to true, which makes every arm request fail without a code.
+            # Defaults to true, which fails every arm request without a code
             code_arm_required = false;
             arming_states = [
               "armed_away"
               "armed_home"
             ];
-            # Away: time to leave after arming, and to disarm after coming in.
+            # Away: exit and entry delays
             arming_time = 60;
             delay_time = 60;
-            # How long the alarm stays triggered before it re-arms.
+            # Seconds triggered before re-arming
             trigger_time = 180;
-            # Home: someone is in. Arm at once and trip at once.
+            # Home: no delays
             armed_home = {
               arming_time = 0;
               delay_time = 0;
@@ -267,9 +266,7 @@ in
     # nix build .#nixosConfigurations.<host>.config.system.build.pyatv
     system.build.pyatv = homeAssistant.python3Packages.pyatv;
 
-    # The alarm's tests (./alarm.md) run against this host's config. The system
-    # doesn't build, so it can't deploy, unless they pass. Run them alone with:
-    # nix build .#nixosConfigurations.<host>.config.system.build.smartHouseTests
+    # The alarm's tests (./alarm.md). The system only builds if they pass.
     system.build.smartHouseTests = pkgs.callPackage ./tests {
       haConfig = config.services.home-assistant.config;
     };

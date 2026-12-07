@@ -1,68 +1,62 @@
 # Alarm
 
-The alarm is `alarm_control_panel.home_alarm`, a `manual` panel defined in `default.nix`. The panel is only a state machine. The automations in `automations.yaml` arm it, trip it, run the siren, and speak each state through `script.announce`. Doors and tamper switches are every binary sensor of the device classes below.
+`alarm_control_panel.home_alarm` is a `manual` panel (`default.nix`) driven by the automations in `automations.yaml`. Each requirement below has a test in `tests/test_alarm.py` named after its id. The tests are a `system.checks` entry, so the host only builds if they pass.
 
-Each requirement below has a test in `tests/test_alarm.py` named after its id. The tests are a `system.checks` entry of the smart-house module, so a host with the module only builds, and deploys, if they pass. Run them alone with:
+## Running the tests
 
 ```sh
 nix build .#nixosConfigurations.homemac.config.system.build.smartHouseTests
 ```
 
-### Running them with pytest
-
-`nix develop` on the same attribute opens a shell with the tests' Python (Home Assistant, its pytest plugin, ZHA):
+Or iterate with pytest. Each run reads the working tree, so edits show up without leaving the shell:
 
 ```sh
 cd modules/smart-house/tests
 nix develop ../../..#nixosConfigurations.homemac.config.system.build.smartHouseTests
-pytest                       # all of them
-pytest -k a3                 # one requirement
-pytest -x -p no:logging      # stop at the first failure, without HA's debug log
+pytest -k a3 -p no:logging
 ```
 
-Each `pytest` run reads the working tree: `automations.yaml` and `scripts.yaml` directly, and the panel config through a `nix eval` of the host. Edits show up on the next run without leaving the shell. Set `SMART_HOUSE_HOST` to test a host other than homemac.
+`SMART_HOUSE_HOST` picks a host other than homemac.
 
 ## Which sensors count
 
-The alarm picks its sensors by device class, what HA shows as "Show as" in an entity's settings:
+Sensors count by device class ("Show as" in HA), so newly paired ones take part without a config change:
 
 | Role | Device classes |
 |---|---|
-| Door: trips the alarm, blocks arming while open, named in "Can't arm" | `door`, `opening`, `window`, `garage_door` |
-| Tamper switch: trips the alarm | `tamper` |
+| Door | `door`, `opening`, `window`, `garage_door` |
+| Tamper switch | `tamper` |
 
-A newly paired sensor of one of those classes is part of the alarm right away. Whether a sensor counts shows in its "Show as" setting.
-
-To leave a sensor out, change its "Show as" to a class that isn't listed. The Third Reality smart switches report an `opening` sensor that isn't a door, so onboarding sets those to Power (`README.md`).
+To leave a sensor out, change its "Show as". Onboarding does this for the Third Reality switches' `opening` sensors (`README.md`).
 
 ## Requirements
 
 ### Arming
 
 - **A1.** Arming home arms at once and says "The alarm is set to home."
-- **A2.** Arming away starts a 60 second exit delay and says "Arming away. You have a minute to leave." When it ends, the alarm is armed away and says "The alarm is set to away."
-- **A3.** A request to arm while a door is open is refused. The alarm returns to disarmed and says "Can't arm. The door is open." It doesn't also say "The alarm is now off."
-- **A4.** A request to change mode while a door is open is refused the same way. A door can only be open while armed if its sensor came back from unavailable as open (T6).
-- **A5.** Disarming during the exit delay cancels it and says "The alarm is now off." That holds even right after arming. Only the refusal in A3 and A4 skips it.
-- **A6.** A door opening during the exit delay doesn't trip the alarm. That's someone leaving.
+- **A2.** Arming away says "Arming away. You have a minute to leave.", then after 60 seconds arms and says "The alarm is set to away."
+- **A3.** Arming while a door is open is refused: back to disarmed, saying "Can't arm. The door is open." and not "The alarm is now off."
+- **A4.** Changing mode while a door is open is refused the same way.
+- **A5.** Disarming during the exit delay cancels it and says "The alarm is now off.", even right after arming.
+- **A6.** A door opening during the exit delay doesn't trip the alarm.
 
 ### Tripping
 
-- **T1.** While armed away, a door opening starts a 60 second entry delay and says "Disarm the alarm now." If nobody disarms, the alarm triggers when it ends.
-- **T2.** While armed home, a door opening triggers the alarm at once.
-- **T3.** While armed, a tamper switch trips the alarm like a door does: entry delay when away, at once when home.
-- **T4.** While disarmed, doors and tamper switches do nothing.
-- **T5.** If a door is still open when the exit delay ends, the alarm trips.
+- **T1.** Armed away, a door opening starts a 60 second entry delay and says "Disarm the alarm now." Then the alarm triggers.
+- **T2.** Armed home, a door opening triggers the alarm at once.
+- **T3.** A tamper switch trips the alarm like a door.
+- **T4.** Disarmed, doors and tamper switches do nothing.
+- **T5.** A door still open when the exit delay ends trips the alarm.
 - **T6.** A sensor coming back from unavailable doesn't trip the alarm, even as open.
-- **T7.** Disarming during the entry delay cancels it. The siren never sounds.
-- **T8.** Doors and tamper switches are found by device class. A door, opening, window, or garage door sensor paired later counts as a door without a config change, and a tamper sensor as a tamper switch. Other classes are ignored.
+- **T7.** Disarming during the entry delay cancels it.
+- **T8.** Sensors paired later count by device class. Other classes are ignored.
 
 ### Siren
 
-- **S1.** When the alarm triggers, the siren sounds.
-- **S2.** Disarming while triggered stops the siren and says "The alarm is now off."
-- **S3.** If nobody disarms, the siren stops after 180 seconds and the alarm re-arms in the mode it was in, without speaking.
-- **S4.** If a door is still open when the alarm re-arms, it trips again.
+- **S1.** Triggering sounds the siren.
+- **S2.** Disarming stops the siren and says "The alarm is now off."
+- **S3.** After 180 seconds triggered, the siren stops and the alarm silently re-arms in its previous mode.
+- **S4.** A door still open at re-arming trips the alarm again.
 
 ### Button
 
@@ -75,4 +69,4 @@ The SNZB-01M's button 3:
 
 ### Door chime
 
-- **C1.** The door sensor (`binary_sensor.sonoff_snzb_04pr2`) opening plays `door-open.flac` and closing plays `door-closed.flac`. Changes to or from unavailable play nothing.
+- **C1.** The door sensor (`binary_sensor.sonoff_snzb_04pr2`) plays `door-open.flac` when opened and `door-closed.flac` when closed. Changes to or from unavailable play nothing.

@@ -123,11 +123,8 @@
         entity_id: scene.closing_time
 
 # --- Alarm ---
-# alarm_control_panel.home_alarm (default.nix) is only a state machine. These
-# automations arm it, trip it, sound the siren, and announce each state.
-# Sensors count by device class ("Show as" in HA), so a newly paired one takes
-# part without a config change. door_classes is defined once, in alarm_trip,
-# and reused through its YAML anchor. See alarm.md.
+# Drives alarm_control_panel.home_alarm (default.nix). Sensors count by device
+# class, set once in alarm_trip's door_classes anchor. See alarm.md.
 
 # Button 3: single press arms home, double press arms away, hold disarms.
 - id: button_arm_alarm_home
@@ -169,20 +166,15 @@
       target:
         entity_id: alarm_control_panel.home_alarm
 
-# Trips the alarm when, while armed:
-# - a door opens or a tamper switch fires, or
-# - the alarm becomes armed with a door still open. That happens when the exit
-#   delay ends before the door is shut, or when it re-arms after trigger_time.
-#   Arming from disarmed with a door open is refused instead (alarm_announce).
-# The panel then waits out the entry delay (away only) in "pending" before
-# "triggered".
+# Trips the alarm while armed when a door or tamper sensor turns on, or when the
+# alarm becomes armed with a door still open (end of the exit delay, re-arm
+# after trigger_time). The panel applies the entry delay.
 - id: alarm_trip
   alias: Alarm - Trip
   triggers:
-    # Any state change. The condition keeps door and tamper sensors going
-    # exactly off -> on, so one coming back from unavailable doesn't trip.
-    # HA's door.opened and window.opened triggers need an area or label target
-    # and don't cover tamper or the generic opening class.
+    # Any state change, filtered below to door and tamper sensors going exactly
+    # off -> on. HA's door.opened triggers need an area or label target and
+    # don't cover tamper or the generic opening class.
     - trigger: event
       event_type: state_changed
       id: sensor
@@ -199,7 +191,7 @@
     door_classes: &door_classes [door, opening, window, garage_door]
     trip_classes: [door, opening, window, garage_door, tamper]
   conditions:
-    # Checked first, so while disarmed nothing else is evaluated.
+    # First, so nothing else is evaluated while disarmed
     - condition: state
       entity_id: alarm_control_panel.home_alarm
       state:
@@ -233,8 +225,7 @@
   actions:
     - action: script.digital_clock_low_siren
 
-# The siren stops whenever the alarm stops being triggered: when it's
-# disarmed, or when trigger_time runs out and the panel re-arms itself.
+# Leaving triggered: disarmed, or re-armed after trigger_time
 - id: alarm_siren_off
   alias: Alarm - Siren off
   triggers:
@@ -246,12 +237,9 @@
       target:
         entity_id: switch.sonoff_snzb_09p_siren_on
 
-# Speaks each state change. Also refuses any request to arm or change mode
-# while a door is open: whatever asked (button, UI, kiosk), it is disarmed again
-# right away. Queued, so that disarm is handled after the refusal is spoken.
-# "The alarm is now off" is skipped for that disarm only. Re-arming after
-# trigger_time is silent.
-# Requirements and tests: alarm.md.
+# Speaks each state change, and refuses arming while a door is open by
+# disarming again. Queued, so the refusal's own disarm comes after it and is
+# recognized by its context.
 - id: alarm_announce
   alias: Alarm - Announce
   mode: queued
@@ -309,9 +297,7 @@
             - action: script.announce
               data:
                 message: Disarm the alarm now.
-        # Skip the disarm this automation made to refuse arming. Actions in a
-        # run share the run's context, so that disarmed state has the same
-        # context as the automation's own state (this) from that run.
+        # Not for the refusal's disarm, which shares this automation's context
         - conditions: >-
             {{ new == 'disarmed'
                and trigger.to_state.context.id != this.context.id }}

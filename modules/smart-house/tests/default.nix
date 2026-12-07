@@ -24,8 +24,7 @@ let
     builtins.toJSON { inherit (haConfig) alarm_control_panel; }
   );
 in
-# In `nix develop` on this derivation none of these variables are set, and
-# conftest.py reads the working tree instead.
+# Unset in `nix develop`, where conftest.py reads the working tree
 runCommand "smart-house-tests" { nativeBuildInputs = [ python ]; } ''
   export ALARM_CONFIG=${alarmConfig}
   export AUTOMATIONS=${../automations.yaml}
