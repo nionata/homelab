@@ -20,7 +20,7 @@ pytest -k a3                 # one requirement
 pytest -x -p no:logging      # stop at the first failure, without HA's debug log
 ```
 
-Each `pytest` run reads the working tree: `automations.yaml` and `scripts.yaml` directly, and the panel and sensor groups through a `nix eval` of the host's config (about half a second). Edits to any of them show up on the next run without leaving the shell. Set `SMART_HOUSE_HOST` to test a host other than homemac.
+Each `pytest` run reads the working tree: `automations.yaml` and `scripts.yaml` directly, and the panel config through a `nix eval` of the host. Edits show up on the next run without leaving the shell. Set `SMART_HOUSE_HOST` to test a host other than homemac.
 
 ## Which sensors count
 
@@ -75,4 +75,4 @@ The SNZB-01M's button 3:
 
 ### Door chime
 
-- **C1.** A door opening plays `door-open.flac` and closing plays `door-closed.flac`. Changes to or from unavailable play nothing.
+- **C1.** The door sensor (`binary_sensor.sonoff_snzb_04pr2`) opening plays `door-open.flac` and closing plays `door-closed.flac`. Changes to or from unavailable play nothing.

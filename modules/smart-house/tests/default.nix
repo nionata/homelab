@@ -1,7 +1,6 @@
-# Tests for the alarm in ../alarm.md. They run the repo's alarm config in a test
-# Home Assistant: the panel and sensor groups as the host renders them, plus
-# ../automations.yaml and ../scripts.yaml. ../default.nix adds them to the
-# host's system.checks.
+# Tests for the alarm in ../alarm.md. They run the host's alarm panel config,
+# ../automations.yaml, and ../scripts.yaml in a test Home Assistant.
+# ../default.nix adds them to the host's system.checks.
 {
   runCommand,
   writeText,

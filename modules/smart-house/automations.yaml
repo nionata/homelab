@@ -181,8 +181,8 @@
   triggers:
     # Any state change. The condition keeps door and tamper sensors going
     # exactly off -> on, so one coming back from unavailable doesn't trip.
-    # HA's door.opened and window.opened triggers would need areas and don't
-    # cover tamper or the generic opening class.
+    # HA's door.opened and window.opened triggers need an area or label target
+    # and don't cover tamper or the generic opening class.
     - trigger: event
       event_type: state_changed
       id: sensor

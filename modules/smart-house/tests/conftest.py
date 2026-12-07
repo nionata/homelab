@@ -1,6 +1,6 @@
 """Load the alarm config from the repo into a test Home Assistant.
 
-The panel and sensor groups come from the host's NixOS config: ALARM_CONFIG, a
+The panel comes from the host's NixOS config: ALARM_CONFIG, a
 JSON file default.nix writes, or else a `nix eval` of the working tree for
 SMART_HOUSE_HOST (default homemac). Automations and scripts are the repo's YAML
 files: AUTOMATIONS and SCRIPTS, or else the files next to this directory.

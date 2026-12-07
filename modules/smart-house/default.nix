@@ -237,7 +237,7 @@ in
             # Away: time to leave after arming, and to disarm after coming in.
             arming_time = 60;
             delay_time = 60;
-            # How long the siren runs before the alarm re-arms.
+            # How long the alarm stays triggered before it re-arms.
             trigger_time = 180;
             # Home: someone is in. Arm at once and trip at once.
             armed_home = {
