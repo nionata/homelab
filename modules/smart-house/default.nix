@@ -220,15 +220,31 @@ in
           }) (lib.importJSON ./input_datetime.json).data.items
         );
 
+        # A state machine only. automations.yaml drives it. No code: the button
+        # disarms without one, and HA users are trusted.
         alarm_control_panel = [
           {
             platform = "manual";
             name = "Home Alarm";
-            code = "1234";
+            unique_id = "home_alarm";
+            # Defaults to true, which fails every arm request without a code
             code_arm_required = false;
-            arming_time = 10;
-            delay_time = 10;
-            trigger_time = 120;
+            arming_states = [
+              "armed_away"
+              "armed_home"
+            ];
+            # Away: exit and entry delays
+            arming_time = 60;
+            delay_time = 60;
+            # Seconds triggered before re-arming
+            trigger_time = 180;
+            # Home: no delays
+            armed_home = {
+              arming_time = 0;
+              delay_time = 0;
+            };
+            # alarm_trigger does nothing while disarmed.
+            disarmed.trigger_time = 0;
           }
         ];
 
@@ -249,5 +265,11 @@ in
     # Build the patched pyatv:
     # nix build .#nixosConfigurations.<host>.config.system.build.pyatv
     system.build.pyatv = homeAssistant.python3Packages.pyatv;
+
+    # The alarm's tests (./alarm.md). The system only builds if they pass.
+    system.build.smartHouseTests = pkgs.callPackage ./tests {
+      haConfig = config.services.home-assistant.config;
+    };
+    system.checks = [ config.system.build.smartHouseTests ];
   };
 }

@@ -9,3 +9,7 @@ target
 # Flashable firmware and ESPHome build tree from nix run .#zigbeeCo2Sensor
 /firmware/
 /.esphome/
+
+# Python bytecode and pytest's cache from running tests in a dev shell
+__pycache__/
+.pytest_cache/
