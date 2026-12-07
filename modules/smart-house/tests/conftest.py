@@ -169,7 +169,7 @@ def _load_alarm_config() -> dict:
             "--json",
             f"{REPO_DIR}#nixosConfigurations.{host}.config.services.home-assistant.config",
             "--apply",
-            "c: { inherit (c) alarm_control_panel binary_sensor; }",
+            "c: { inherit (c) alarm_control_panel; }",
         ],
         check=True,
         capture_output=True,
@@ -220,9 +220,6 @@ async def alarm(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> Alarm:
     ):
         assert await async_setup_component(
             hass, "alarm_control_panel", {"alarm_control_panel": config["alarm_control_panel"]}
-        )
-        assert await async_setup_component(
-            hass, "binary_sensor", {"binary_sensor": config["binary_sensor"]}
         )
         assert await async_setup_component(hass, "script", {"script": scripts})
         assert await async_setup_component(

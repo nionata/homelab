@@ -249,28 +249,6 @@ in
           }
         ];
 
-        # Sensor sets the alarm automations use. Add new sensors here. Each is on
-        # while any member is on, and its entity_id attribute lists the members.
-        binary_sensor = [
-          {
-            platform = "group";
-            name = "Doors";
-            unique_id = "doors";
-            device_class = "door";
-            entities = [ "binary_sensor.sonoff_snzb_04pr2" ];
-          }
-          {
-            platform = "group";
-            name = "Tamper";
-            unique_id = "tamper";
-            device_class = "tamper";
-            entities = [
-              "binary_sensor.sonoff_snzb_04pr2_tamper"
-              "binary_sensor.sonoff_snzb_09p_tamper"
-            ];
-          }
-        ];
-
         # Declarative automations, scenes, and scripts live as YAML next to this file.
         # Same format the UI writes, so entries can be checked in verbatim.
         "automation nix" = "!include ${./automations.yaml}";

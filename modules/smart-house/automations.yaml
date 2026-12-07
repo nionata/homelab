@@ -125,7 +125,9 @@
 # --- Alarm ---
 # alarm_control_panel.home_alarm (default.nix) is only a state machine. These
 # automations arm it, trip it, sound the siren, and announce each state.
-# binary_sensor.doors and binary_sensor.tamper are groups defined in default.nix.
+# Sensors count by device class ("Show as" in HA), so a newly paired one takes
+# part without a config change. door_classes is defined once, in alarm_trip,
+# and reused through its YAML anchor. See alarm.md.
 
 # Button 3: single press arms home, double press arms away, hold disarms.
 - id: button_arm_alarm_home
@@ -177,9 +179,10 @@
 - id: alarm_trip
   alias: Alarm - Trip
   triggers:
-    # A member of either group going from off to on. Watching the groups'
-    # own state would miss that a member came back from unavailable: a group
-    # with another member still reads "off" through it.
+    # Any state change. The condition keeps door and tamper sensors going
+    # exactly off -> on, so one coming back from unavailable doesn't trip.
+    # HA's door.opened and window.opened triggers would need areas and don't
+    # cover tamper or the generic opening class.
     - trigger: event
       event_type: state_changed
       id: sensor
@@ -192,7 +195,11 @@
         - armed_home
         - armed_away
       id: armed
+  variables:
+    door_classes: &door_classes [door, opening, window, garage_door]
+    trip_classes: [door, opening, window, garage_door, tamper]
   conditions:
+    # Checked first, so while disarmed nothing else is evaluated.
     - condition: state
       entity_id: alarm_control_panel.home_alarm
       state:
@@ -201,13 +208,16 @@
     - condition: template
       value_template: >-
         {% if trigger.id == 'armed' %}
-          {{ is_state('binary_sensor.doors', 'on') }}
+          {{ states.binary_sensor
+             | selectattr('attributes.device_class', 'defined')
+             | selectattr('attributes.device_class', 'in', door_classes)
+             | selectattr('state', 'eq', 'on') | list | count > 0 }}
         {% else %}
           {% set e = trigger.event.data %}
-          {{ e.old_state is not none and e.new_state is not none
+          {{ e.entity_id.startswith('binary_sensor.')
+             and e.old_state is not none and e.new_state is not none
              and e.old_state.state == 'off' and e.new_state.state == 'on'
-             and e.entity_id in (state_attr('binary_sensor.doors', 'entity_id') or [])
-                               + (state_attr('binary_sensor.tamper', 'entity_id') or []) }}
+             and e.new_state.attributes.get('device_class') in trip_classes }}
         {% endif %}
   actions:
     - action: alarm_control_panel.alarm_trigger
@@ -257,8 +267,12 @@
   variables:
     old: "{{ trigger.from_state.state }}"
     new: "{{ trigger.to_state.state }}"
+    door_classes: *door_classes
     open_doors: >-
-      {{ expand('binary_sensor.doors') | selectattr('state', 'eq', 'on')
+      {{ states.binary_sensor
+         | selectattr('attributes.device_class', 'defined')
+         | selectattr('attributes.device_class', 'in', door_classes)
+         | selectattr('state', 'eq', 'on')
          | map(attribute='name') | map('lower') | list }}
   actions:
     - choose:

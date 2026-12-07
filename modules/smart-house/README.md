@@ -23,3 +23,4 @@ Steps that still happen in the HA UI after deploying to a host with no existing 
 9. Approve the discovered Piper (Wyoming Protocol) device. Then pick Piper as the text-to-speech engine under Settings → Voice assistants.
 10. Add the Music Player Daemon integration with host `127.0.0.1`. The door chime automation expects it as `media_player.rack_homemac`.
 11. Set the time helpers (Hatch Alarm Time, Weekday Coffee Time, Weekend Coffee Time). They start at 00:00.
+12. Set "Show as" to Power on the Third Reality smart switches' opening sensors (`binary_sensor.third_reality_inc_3rsp02064z_opening` and `…_opening_2`). The alarm counts every sensor shown as a door, opening, window, or garage door (`alarm.md`), and these aren't doors.

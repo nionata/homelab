@@ -22,7 +22,7 @@ let
   );
 
   alarmConfig = writeText "alarm-config.json" (
-    builtins.toJSON { inherit (haConfig) alarm_control_panel binary_sensor; }
+    builtins.toJSON { inherit (haConfig) alarm_control_panel; }
   );
 in
 # In `nix develop` on this derivation none of these variables are set, and

@@ -225,6 +225,38 @@ async def test_t7_cancel_entry_delay(alarm: Alarm) -> None:
     assert not alarm.siren_on
 
 
+async def test_t8_new_sensors_join_by_device_class(alarm: Alarm) -> None:
+    back_door = "binary_sensor.back_door"
+    window = "binary_sensor.window"
+    motion = "binary_sensor.motion"
+    hass = alarm.hass
+    hass.states.async_set(back_door, "off", {"friendly_name": "Back Door", "device_class": "door"})
+    hass.states.async_set(window, "off", {"friendly_name": "Window", "device_class": "window"})
+    hass.states.async_set(motion, "off", {"friendly_name": "Motion", "device_class": "motion"})
+    hub_tamper = "binary_sensor.hub_tamper"
+    hass.states.async_set(hub_tamper, "off", {"friendly_name": "Hub Tamper", "device_class": "tamper"})
+    await alarm.settle()
+
+    # A newly paired door blocks arming, by name.
+    await alarm.set(back_door, "on")
+    alarm.clear()
+    await alarm.arm_home()
+    assert alarm.state == "disarmed"
+    assert said(alarm, "Can't arm. The back door is open.")
+    await alarm.set(back_door, "off")
+
+    # A window or a new tamper sensor trips the alarm. Other classes don't.
+    for sensor in (window, hub_tamper):
+        await armed_home(alarm)
+        await alarm.set(motion, "on")
+        await alarm.set(motion, "off")
+        assert alarm.state == "armed_home"
+        await alarm.set(sensor, "on")
+        assert alarm.state == "triggered", sensor
+        await alarm.disarm()
+        await alarm.set(sensor, "off")
+
+
 # --- Siren ---
 
 

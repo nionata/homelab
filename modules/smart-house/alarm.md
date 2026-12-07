@@ -1,6 +1,6 @@
 # Alarm
 
-The alarm is `alarm_control_panel.home_alarm`, a `manual` panel defined in `default.nix`. The panel is only a state machine. The automations in `automations.yaml` arm it, trip it, run the siren, and speak each state through `script.announce`. Doors and tamper switches come from the `binary_sensor.doors` and `binary_sensor.tamper` groups in `default.nix`.
+The alarm is `alarm_control_panel.home_alarm`, a `manual` panel defined in `default.nix`. The panel is only a state machine. The automations in `automations.yaml` arm it, trip it, run the siren, and speak each state through `script.announce`. Doors and tamper switches are every binary sensor of the device classes below.
 
 Each requirement below has a test in `tests/test_alarm.py` named after its id. The tests are a `system.checks` entry of the smart-house module, so a host with the module only builds, and deploys, if they pass. Run them alone with:
 
@@ -22,6 +22,19 @@ pytest -x -p no:logging      # stop at the first failure, without HA's debug log
 
 Each `pytest` run reads the working tree: `automations.yaml` and `scripts.yaml` directly, and the panel and sensor groups through a `nix eval` of the host's config (about half a second). Edits to any of them show up on the next run without leaving the shell. Set `SMART_HOUSE_HOST` to test a host other than homemac.
 
+## Which sensors count
+
+The alarm picks its sensors by device class, what HA shows as "Show as" in an entity's settings:
+
+| Role | Device classes |
+|---|---|
+| Door: trips the alarm, blocks arming while open, named in "Can't arm" | `door`, `opening`, `window`, `garage_door` |
+| Tamper switch: trips the alarm | `tamper` |
+
+A newly paired sensor of one of those classes is part of the alarm right away. Whether a sensor counts shows in its "Show as" setting.
+
+To leave a sensor out, change its "Show as" to a class that isn't listed. The Third Reality smart switches report an `opening` sensor that isn't a door, so onboarding sets those to Power (`README.md`).
+
 ## Requirements
 
 ### Arming
@@ -42,6 +55,7 @@ Each `pytest` run reads the working tree: `automations.yaml` and `scripts.yaml` 
 - **T5.** If a door is still open when the exit delay ends, the alarm trips.
 - **T6.** A sensor coming back from unavailable doesn't trip the alarm, even as open.
 - **T7.** Disarming during the entry delay cancels it. The siren never sounds.
+- **T8.** Doors and tamper switches are found by device class. A door, opening, window, or garage door sensor paired later counts as a door without a config change, and a tamper sensor as a tamper switch. Other classes are ignored.
 
 ### Siren
 
