@@ -122,11 +122,12 @@
       target:
         entity_id: scene.closing_time
 
-# Arm and disarm Alarmo from the button without a code. A code would have to be
-# checked in here, and this repo is public. Instead these fire the event that
-# Alarmo handles for actionable phone notifications, which skips the code by
-# design (alarmo/__init__.py, register_events). It only works with a single
-# Alarmo area. Arming still goes through Alarmo's open-sensor check.
+# --- Alarm ---
+# alarm_control_panel.home_alarm (default.nix) is only a state machine. These
+# automations arm it, trip it, sound the siren, and announce each state.
+# binary_sensor.doors and binary_sensor.tamper are groups defined in default.nix.
+
+# Button 3: single press arms home, double press arms away, hold disarms.
 - id: button_arm_alarm_home
   alias: Button - Arm alarm home
   triggers:
@@ -136,9 +137,9 @@
       type: remote_button_short_press
       subtype: button_3
   actions:
-    - event: mobile_app_notification_action
-      event_data:
-        action: ALARMO_ARM_HOME
+    - action: alarm_control_panel.alarm_arm_home
+      target:
+        entity_id: alarm_control_panel.home_alarm
 
 - id: button_arm_alarm_away
   alias: Button - Arm alarm away
@@ -149,9 +150,9 @@
       type: remote_button_double_press
       subtype: button_3
   actions:
-    - event: mobile_app_notification_action
-      event_data:
-        action: ALARMO_ARM_AWAY
+    - action: alarm_control_panel.alarm_arm_away
+      target:
+        entity_id: alarm_control_panel.home_alarm
 
 - id: button_disarm_alarm
   alias: Button - Disarm alarm
@@ -162,9 +163,148 @@
       type: remote_button_long_press
       subtype: button_3
   actions:
-    - event: mobile_app_notification_action
-      event_data:
-        action: ALARMO_DISARM
+    - action: alarm_control_panel.alarm_disarm
+      target:
+        entity_id: alarm_control_panel.home_alarm
+
+# Trips the alarm when, while armed:
+# - a door opens or a tamper switch fires, or
+# - the alarm becomes armed with a door still open. That happens when the exit
+#   delay ends before the door is shut, or when it re-arms after trigger_time.
+#   Arming from disarmed with a door open is refused instead (alarm_announce).
+# The panel then waits out the entry delay (away only) in "pending" before
+# "triggered".
+- id: alarm_trip
+  alias: Alarm - Trip
+  triggers:
+    # A member of either group going from off to on. Watching the groups'
+    # own state would miss that a member came back from unavailable: a group
+    # with another member still reads "off" through it.
+    - trigger: event
+      event_type: state_changed
+      id: sensor
+    - trigger: state
+      entity_id: alarm_control_panel.home_alarm
+      from:
+        - arming
+        - triggered
+      to:
+        - armed_home
+        - armed_away
+      id: armed
+  conditions:
+    - condition: state
+      entity_id: alarm_control_panel.home_alarm
+      state:
+        - armed_home
+        - armed_away
+    - condition: template
+      value_template: >-
+        {% if trigger.id == 'armed' %}
+          {{ is_state('binary_sensor.doors', 'on') }}
+        {% else %}
+          {% set e = trigger.event.data %}
+          {{ e.old_state is not none and e.new_state is not none
+             and e.old_state.state == 'off' and e.new_state.state == 'on'
+             and e.entity_id in (state_attr('binary_sensor.doors', 'entity_id') or [])
+                               + (state_attr('binary_sensor.tamper', 'entity_id') or []) }}
+        {% endif %}
+  actions:
+    - action: alarm_control_panel.alarm_trigger
+      target:
+        entity_id: alarm_control_panel.home_alarm
+
+- id: alarm_siren_on
+  alias: Alarm - Siren on
+  triggers:
+    - trigger: state
+      entity_id: alarm_control_panel.home_alarm
+      to: triggered
+  actions:
+    - action: script.digital_clock_low_siren
+
+# The siren stops whenever the alarm stops being triggered: when it's
+# disarmed, or when trigger_time runs out and the panel re-arms itself.
+- id: alarm_siren_off
+  alias: Alarm - Siren off
+  triggers:
+    - trigger: state
+      entity_id: alarm_control_panel.home_alarm
+      from: triggered
+  actions:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.sonoff_snzb_09p_siren_on
+
+# Speaks each state change. Also refuses any request to arm or change mode
+# while a door is open: whatever asked (button, UI, kiosk), it is disarmed again
+# right away. Queued, so that disarm is handled after the refusal is spoken.
+# "The alarm is now off" is skipped for that disarm only. Re-arming after
+# trigger_time is silent.
+# Requirements and tests: alarm.md.
+- id: alarm_announce
+  alias: Alarm - Announce
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: alarm_control_panel.home_alarm
+      not_from:
+        - unknown
+        - unavailable
+      not_to:
+        - unknown
+        - unavailable
+  variables:
+    old: "{{ trigger.from_state.state }}"
+    new: "{{ trigger.to_state.state }}"
+    open_doors: >-
+      {{ expand('binary_sensor.doors') | selectattr('state', 'eq', 'on')
+         | map(attribute='name') | map('lower') | list }}
+  actions:
+    - choose:
+        - conditions: >-
+            {{ new in ['arming', 'armed_home', 'armed_away']
+               and old in ['disarmed', 'armed_home', 'armed_away']
+               and open_doors | count > 0 }}
+          sequence:
+            - action: alarm_control_panel.alarm_disarm
+              target:
+                entity_id: alarm_control_panel.home_alarm
+            - action: script.announce
+              data:
+                message: >-
+                  Can't arm. The {{ open_doors | join(' and the ') }}
+                  {{ 'is' if open_doors | count == 1 else 'are' }} open.
+        - conditions: "{{ new == 'arming' }}"
+          sequence:
+            - action: script.announce
+              data:
+                message: Arming away. You have a minute to leave.
+        - conditions: "{{ new == 'armed_home' and old != 'triggered' }}"
+          sequence:
+            - action: script.announce
+              data:
+                message: The alarm is set to home.
+        - conditions: "{{ new == 'armed_away' and old == 'arming' }}"
+          sequence:
+            - action: script.announce
+              data:
+                message: The alarm is set to away.
+        - conditions: "{{ new == 'pending' }}"
+          sequence:
+            - action: script.announce
+              data:
+                message: Disarm the alarm now.
+        # Skip the disarm this automation made to refuse arming. Actions in a
+        # run share the run's context, so that disarmed state has the same
+        # context as the automation's own state (this) from that run.
+        - conditions: >-
+            {{ new == 'disarmed'
+               and trigger.to_state.context.id != this.context.id }}
+          sequence:
+            - action: script.announce
+              data:
+                message: The alarm is now off.
 
 # SNZB-04PR2 on the door. "on" means open. Matching both states exactly skips
 # flips to and from unavailable when the sensor drops off or rejoins. The

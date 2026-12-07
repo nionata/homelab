@@ -176,19 +176,9 @@ in
         "logbook"
         # Talks to the local Piper text-to-speech server
         "wyoming"
-        # Only for its Python deps (paho-mqtt), which Alarmo imports. MQTT itself
-        # stays unconfigured, so HA doesn't load it.
-        "mqtt"
       ]
       # Local sound through MPD
       ++ lib.optional hasAudio "mpd";
-
-      customComponents = [
-        # Alarm system: modes, sensors, delays, codes, and actions. Added once in
-        # the UI, then configured from its own panel. See ./README.md. It
-        # imports HA's mqtt component at load, so "mqtt" is in extraComponents.
-        pkgs.home-assistant-custom-components.alarmo
-      ];
 
       config = {
         homeassistant = {
@@ -230,6 +220,57 @@ in
           }) (lib.importJSON ./input_datetime.json).data.items
         );
 
+        # The alarm is a state machine only. What arms it, trips it, and what
+        # happens on each state is in automations.yaml. No code: the button
+        # disarms without one, and anyone who can open HA is trusted.
+        alarm_control_panel = [
+          {
+            platform = "manual";
+            name = "Home Alarm";
+            unique_id = "home_alarm";
+            # Defaults to true, which makes every arm request fail without a code.
+            code_arm_required = false;
+            arming_states = [
+              "armed_away"
+              "armed_home"
+            ];
+            # Away: time to leave after arming, and to disarm after coming in.
+            arming_time = 60;
+            delay_time = 60;
+            # How long the siren runs before the alarm re-arms.
+            trigger_time = 180;
+            # Home: someone is in. Arm at once and trip at once.
+            armed_home = {
+              arming_time = 0;
+              delay_time = 0;
+            };
+            # alarm_trigger does nothing while disarmed.
+            disarmed.trigger_time = 0;
+          }
+        ];
+
+        # Sensor sets the alarm automations use. Add new sensors here. Each is on
+        # while any member is on, and its entity_id attribute lists the members.
+        binary_sensor = [
+          {
+            platform = "group";
+            name = "Doors";
+            unique_id = "doors";
+            device_class = "door";
+            entities = [ "binary_sensor.sonoff_snzb_04pr2" ];
+          }
+          {
+            platform = "group";
+            name = "Tamper";
+            unique_id = "tamper";
+            device_class = "tamper";
+            entities = [
+              "binary_sensor.sonoff_snzb_04pr2_tamper"
+              "binary_sensor.sonoff_snzb_09p_tamper"
+            ];
+          }
+        ];
+
         # Declarative automations, scenes, and scripts live as YAML next to this file.
         # Same format the UI writes, so entries can be checked in verbatim.
         "automation nix" = "!include ${./automations.yaml}";
@@ -247,5 +288,13 @@ in
     # Build the patched pyatv:
     # nix build .#nixosConfigurations.<host>.config.system.build.pyatv
     system.build.pyatv = homeAssistant.python3Packages.pyatv;
+
+    # The alarm's tests (./alarm.md) run against this host's config. The system
+    # doesn't build, so it can't deploy, unless they pass. Run them alone with:
+    # nix build .#nixosConfigurations.<host>.config.system.build.smartHouseTests
+    system.build.smartHouseTests = pkgs.callPackage ./tests {
+      haConfig = config.services.home-assistant.config;
+    };
+    system.checks = [ config.system.build.smartHouseTests ];
   };
 }

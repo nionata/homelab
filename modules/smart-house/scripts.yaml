@@ -22,3 +22,29 @@ digital_clock_low_siren:
     - action: switch.turn_on
       target:
         entity_id: switch.sonoff_snzb_09p_siren_on
+
+# Speak a message on homemac's speakers with Piper. The volume is set first so
+# loudness never depends on what last played. A new play replaces whatever MPD
+# is playing, so back-to-back sounds cut each other off. See issue #61.
+announce:
+  alias: Announce
+  mode: queued
+  fields:
+    message:
+      description: What to say
+      required: true
+      selector:
+        text:
+  sequence:
+    - action: media_player.volume_set
+      target:
+        entity_id: media_player.rack_homemac
+      data:
+        volume_level: 0.7
+    - action: tts.speak
+      target:
+        entity_id: tts.piper
+      data:
+        media_player_entity_id: media_player.rack_homemac
+        message: "{{ message }}"
+        cache: true
