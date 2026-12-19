@@ -69,11 +69,11 @@ in
   ];
 
   # Reolink Home Hub Pro, cabled directly to the USB Ethernet adapter. homemac
-  # runs a DHCP server on this link and pins the hub's address by MAC. No DNS,
-  # router, or NTP is offered, and forwarding is limited to Tailscale (below),
-  # so the hub can't reach the internet or Reolink's cloud. This sorts before the catch-all en* DHCP
-  # client network, so it takes precedence for this interface. Registration
-  # steps are in modules/smart-house/reolink.md.
+  # runs a DHCP server on this link and pins the hub's address by MAC. No DNS
+  # or NTP is offered, and forwarding is limited to Tailscale (below), so the
+  # hub can't reach the internet or Reolink's cloud. This sorts before the
+  # catch-all en* DHCP client network, so it takes precedence for this
+  # interface. Registration steps are in modules/smart-house/reolink.md.
   systemd.network.networks."10-camera" = {
     matchConfig.Name = "enp0s20u1";
     address = [ "172.16.25.1/24" ];
@@ -86,7 +86,10 @@ in
       PoolOffset = 100;
       PoolSize = 20;
       EmitDNS = false;
-      EmitRouter = false;
+      # homemac is offered as the router, so the hub has a route back to any
+      # address. The forwarding rules below still keep it off the LAN and the
+      # internet.
+      EmitRouter = true;
       EmitNTP = false;
     };
     dhcpServerStaticLeases = [
@@ -115,8 +118,8 @@ in
     extraSetFlags = [ "--advertise-routes=172.16.25.0/24" ];
   };
   # With forwarding on, only forward between the camera link and Tailscale.
-  # The hub gets no default route from DHCP, but this keeps it off the LAN and
-  # the internet even if it sets one itself.
+  # The hub's default route points at homemac, so this is what keeps it off the
+  # LAN and the internet.
   networking.firewall.extraCommands = ''
     iptables -I FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP
     iptables -I FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP

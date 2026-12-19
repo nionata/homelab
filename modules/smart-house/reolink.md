@@ -36,6 +36,15 @@ Pin the requested address with a `dhcpServerStaticLeases` entry so the device ke
 
 When the Home Hub Pro moved from its fallback IP to the DHCP lease while running, it kept answering ARP and broadcasting discovery from the new address but ignored every TCP connection, on both addresses. Replugging Ethernet didn't help. A power cycle did: about 35 seconds after boot, ports 9000, 443, 554 and 8000 were open on `172.16.25.79`, and the registered password and P2P off had persisted. Power-cycle a device after its first DHCP lease.
 
+It happened again after a 2-second link drop at 12:46 that nobody triggered on purpose. Every link bounce without a hub reboot (12:13 deploy, 12:24 and 12:25 replugs, 12:46) left it in the same state:
+
+- ARP for `172.16.25.79` answered, and its UDP 3000→2000 discovery broadcasts kept coming from `.79`
+- No reply to IPv4 ping, TCP (9000, 443, 554, 8000, 80) or `reolink-cli discover`, from homemac or over Tailscale
+- No longer on `192.168.0.3`
+- IPv6 link-local `fe80::ee71:dbff:fe62:88a7` answered ping, so the hub itself was up. Its services don't listen on IPv6.
+
+Suspected cause: DHCP offered no router, so the hub had no route back. The DHCP server now offers homemac as the router. Not yet confirmed.
+
 ## Registering
 
 Factory state: admin password blank, every port disabled except Baichuan (9000). HTTP(S), RTSP, RTMP and ONVIF are off. P2P (the cloud relay) is on.
