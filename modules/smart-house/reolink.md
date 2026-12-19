@@ -1,0 +1,73 @@
+# Reolink
+
+Reolink devices run fully offline. They never get a Reolink app or cloud account. Each one is cabled to homemac's USB Ethernet adapter (`enp0s20u1`), where homemac runs a DHCP server with no router, DNS or NTP (`configurations/homemac/configuration.nix`). homemac only forwards between this link and Tailscale, so the devices can reach homemac and tailnet clients but not the LAN or the internet.
+
+| Device | MAC | IP | Firmware | Notes |
+| --- | --- | --- | --- | --- |
+| Home Hub Pro | `ec:71:db:62:88:a7` | `172.16.25.79` | v3.3.0.466_26060315 | Registered 2026-12-19. Password in `/root/reolink-hub-password` on homemac |
+| E1 Pro | `ec:71:db:47:a1:b8` | `172.16.25.207` | | Registered earlier (issue #33, `reolink` branch). Password only in HA's config entry |
+
+## Finding a device
+
+A factory-fresh device sends DHCP Discovers for its saved default address. It also sets a fallback static IP and broadcasts discovery probes from UDP 3000 to 2000. Either of these finds it:
+
+```bash
+# Shows its MAC, the address it requests in DHCP (option 50), and its fallback IP
+sudo nix shell nixpkgs#tcpdump -c tcpdump -ni enp0s20u1 -e -vv -c 25
+
+# Needs UDP 3000 open on the interface and a routable (not link-local) address on it
+reolink-cli discover | jq .
+```
+
+What the Home Hub Pro sent before homemac had a DHCP server on the link:
+
+- DHCP Discover from `ec:71:db:62:88:a7`, hostname `Reolink`, requesting `172.16.25.79`
+- Probes from fallback IP `192.168.0.3:3000` to `255.255.255.255:2000`
+
+On a link without the DHCP server you can reach the fallback IP by adding a temporary address. Remove it afterwards:
+
+```bash
+sudo ip addr add 192.168.0.1/24 dev enp0s20u1
+# …
+sudo ip addr del 192.168.0.1/24 dev enp0s20u1
+```
+
+Pin the requested address with a `dhcpServerStaticLeases` entry so the device keeps it, even after a reset.
+
+## Registering
+
+Factory state: admin password blank, every port disabled except Baichuan (9000). HTTP(S), RTSP, RTMP and ONVIF are off. P2P (the cloud relay) is on.
+
+`reolink-register.py` (next to this file) logs in over Baichuan with the blank password and enables HTTPS. Then it sets the admin password with `ModifyUser` over the HTTP API, enables RTSP and ONVIF, and disables P2P. The Home Hub Pro was registered this way:
+
+```bash
+sudo sh -c 'umask 077; tr -dc A-Za-z0-9 </dev/urandom | head -c 24 > /root/reolink-hub-password'
+sudo nix shell --impure --expr \
+  '(builtins.getFlake "nixpkgs").legacyPackages.x86_64-linux.python3.withPackages (p: [p.reolink-aio])' \
+  -c python3 -I reolink-register.py 192.168.0.3 /root/reolink-hub-password
+```
+
+For the hub, P2P was disabled afterwards with a direct `SetP2p` HTTP call, which has since been folded into the script. Result on the hub: `ModifyUser` returned `rspCode 200`. Logging in with the blank password now fails with `invalidusernameorpassword`, and the new password works. Ports are now HTTPS 443, RTSP 554 and ONVIF 8000, with HTTP and RTMP still off. P2P reads `enable: 0`. NTP is left pointing at `pool.ntp.org`, which the hub can't reach.
+
+The `reolink` branch README has the script used for the E1 Pro. It sent the same `ModifyUser` and `set_net_port` calls through `Host(ip, "admin", "", port=9000)`, without enabling HTTPS first.
+
+## Adding to Home Assistant
+
+The `reolink` integration is in `extraComponents`. Add it in the UI under Settings → Devices & Services → Add Integration → Reolink, with the device's IP, user `admin` and its password. Read the hub's password on homemac with `sudo cat /root/reolink-hub-password`.
+
+The E1 Pro's password was never written down outside HA. Read it from the config entry:
+
+```bash
+sudo nix run nixpkgs#jq -- -r '.data.entries[] | select(.domain=="reolink") | .data.password' /var/lib/hass/.storage/core.config_entries
+```
+
+## Remote access over Tailscale
+
+homemac advertises `172.16.25.0/24` as a Tailscale subnet route. After the first deploy, approve the route in the Tailscale admin console (Machines → homemac → Edit route settings). Tailnet clients then reach devices by their `172.16.25.x` address. On macOS, "Use Tailscale subnets" must be on in the Tailscale menu.
+
+In the Reolink app or desktop client, add the device by IP (`172.16.25.79`, port 9000) with user `admin` and its password. Skip any Reolink account sign-in. P2P is off, so the app can only connect by IP.
+
+## Open questions
+
+- HA's UI discovery never found the E1 Pro (issue #33). The `dhcp` component and ONVIF were suspects. Adding the device by IP works.
+- Streaming latency. Compare RTSP, RTMP and FLV in the integration's options, or try go2rtc/WebRTC.

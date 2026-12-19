@@ -24,3 +24,4 @@ Steps that still happen in the HA UI after deploying to a host with no existing 
 10. Add the Music Player Daemon integration with host `127.0.0.1`. The door chime automation expects it as `media_player.rack_homemac`.
 11. Set the time helpers (Hatch Alarm Time, Weekday Coffee Time, Weekend Coffee Time). They start at 00:00.
 12. Set "Show as" to Power on `binary_sensor.third_reality_inc_3rsp02064z_opening` and `…_opening_2`, so the alarm doesn't count them as doors (`alarm.md`).
+13. Add each Reolink device by IP with the Reolink integration. Registration and passwords are covered in `reolink.md`.

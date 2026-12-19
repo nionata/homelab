@@ -68,6 +68,69 @@ in
     }
   ];
 
+  # Reolink Home Hub Pro, cabled directly to the USB Ethernet adapter. homemac
+  # runs a DHCP server on this link and pins the hub's address by MAC. No DNS,
+  # router, or NTP is offered, and forwarding is limited to Tailscale (below),
+  # so the hub can't reach the internet or Reolink's cloud. This sorts before the catch-all en* DHCP
+  # client network, so it takes precedence for this interface. Registration
+  # steps are in modules/smart-house/reolink.md.
+  systemd.network.networks."10-camera" = {
+    matchConfig.Name = "enp0s20u1";
+    address = [ "172.16.25.1/24" ];
+    networkConfig = {
+      DHCPServer = true;
+      LinkLocalAddressing = "no";
+      IPv6AcceptRA = false;
+    };
+    dhcpServerConfig = {
+      PoolOffset = 100;
+      PoolSize = 20;
+      EmitDNS = false;
+      EmitRouter = false;
+      EmitNTP = false;
+    };
+    dhcpServerStaticLeases = [
+      {
+        MACAddress = "ec:71:db:62:88:a7";
+        # The hub requests this address in its DHCP Discover. Like the E1 Pro,
+        # it's a saved factory default, so pinning it matches what the hub
+        # expects even after a reset.
+        Address = "172.16.25.79";
+      }
+    ];
+  };
+  # 67 serves DHCP. 3000 receives replies to reolink-cli's discovery broadcast.
+  networking.firewall.interfaces.enp0s20u1.allowedUDPPorts = [
+    67
+    3000
+  ];
+
+  # Expose the camera subnet over Tailscale so tailnet devices can reach the
+  # hub directly, for example the Reolink app on a laptop. The route must be
+  # approved once in the Tailscale admin console. Tailscale SNATs subnet
+  # traffic to 172.16.25.1, so the hub needs no route back to the tailnet.
+  # "server" turns on IP forwarding.
+  services.tailscale = {
+    useRoutingFeatures = "server";
+    extraSetFlags = [ "--advertise-routes=172.16.25.0/24" ];
+  };
+  # With forwarding on, only forward between the camera link and Tailscale.
+  # The hub gets no default route from DHCP, but this keeps it off the LAN and
+  # the internet even if it sets one itself.
+  networking.firewall.extraCommands = ''
+    iptables -I FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP
+    iptables -I FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP
+  '';
+  networking.firewall.extraStopCommands = ''
+    iptables -D FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP || true
+    iptables -D FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP || true
+  '';
+
+  # Reolink LAN CLI for discovery and setup. The released binaries are under a
+  # proprietary EULA.
+  nixpkgs.config.allowUnfreePredicate = pkg: pkgs.lib.getName pkg == "reolink-cli";
+  environment.systemPackages = [ pkgs.reolink-cli ];
+
   # Run an iperf3 server for network benchmarking.
   # openFirewall only opens TCP. Add UDP manually for iperf3 UDP tests.
   services.iperf3 = {
