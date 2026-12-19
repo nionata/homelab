@@ -49,6 +49,20 @@ Likely cause: the link itself was on `172.16.25.0/24`. Reolink's [Home Hub offli
 
 The link moved to `10.25.0.0/24` with the hub pinned at `10.25.0.79`. Don't put Reolink hubs or NVRs on 172.16.25.x.
 
+### Recovering a deaf hub without a power cycle
+
+The hub's DHCP client is BusyBox `udhcp 1.31.1`. In its source (`networking/udhcp/dhcpc.c`) it ignores link changes and only acts on timers:
+
+- From half the lease, it unicasts renew requests to the server that gave the lease. A deaf hub routes these into its own network, so they never reach homemac.
+- With under 60 seconds left, it broadcasts Requests out the Ethernet port.
+- When the lease runs out, it drops the address and broadcasts a Discover, which homemac answers.
+
+homemac's leases last 1 hour (the networkd default). So a deaf hub comes back on its own within an hour of its last lease. On 2026-12-19 the hub booted at 12:29, broadcast Requests from 13:28:12 to 13:29:02, then took `10.25.0.79` and answered at 13:29:07. A full capture of that is in `/root/hub-link-20261219.pcap` on homemac.
+
+Before homemac served DHCP, the link dropped every 1 to 2 minutes (11:59 to 12:19). That was probably the hub resetting its uplink while it had no address. It's 100 Mb/s full duplex, and the hub doesn't offer Energy-Efficient Ethernet.
+
+The hub's camera Wi-Fi broadcasts as `REOLINK-HP…-2.4G` and `-5G`. `GetWifi` returns an "ability" error over the HTTP API, and the other Wi-Fi commands tried aren't supported, so its camera subnet couldn't be confirmed.
+
 ## Registering
 
 Factory state: admin password blank, every port disabled except Baichuan (9000). HTTP(S), RTSP, RTMP and ONVIF are off. P2P (the cloud relay) is on.
