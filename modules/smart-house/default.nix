@@ -176,8 +176,9 @@ in
         "logbook"
         # Talks to the local Piper text-to-speech server
         "wyoming"
-        # Reolink cameras and hubs, reached over LAN only. ONVIF push events
-        # arrive on the HA webhook (port 8123), which is already open.
+        # Reolink cameras and hubs, reached over LAN only. Events arrive as
+        # Baichuan pushes on a connection HA opens to the device (port 9000),
+        # so devices never need to reach HA.
         "reolink"
       ]
       # Local sound through MPD

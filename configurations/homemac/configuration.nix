@@ -120,13 +120,32 @@ in
   # With forwarding on, only forward between the camera link and Tailscale.
   # The hub's default route points at homemac, so this is what keeps it off the
   # LAN and the internet.
+  #
+  # The hub also gets no access to homemac itself beyond DHCP and discovery
+  # replies. HA reaches the hub over connections it opens (HTTPS, Baichuan on
+  # 9000, RTSP), and replies to those pass as established traffic. This also
+  # blocks HA's ONVIF webhook (8123), a fallback that isn't needed while HA
+  # gets Baichuan push events. The checks keep reloads from duplicating rules.
   networking.firewall.extraCommands = ''
-    iptables -I FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP
-    iptables -I FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP
+    iptables -C FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP 2>/dev/null ||
+      iptables -I FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP
+    iptables -C FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP 2>/dev/null ||
+      iptables -I FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP
+
+    iptables -N camera-in 2>/dev/null || iptables -F camera-in
+    iptables -A camera-in -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+    iptables -A camera-in -p udp --dport 67 -j RETURN
+    iptables -A camera-in -p udp --dport 3000 -j RETURN
+    iptables -A camera-in -j DROP
+    iptables -C nixos-fw -i enp0s20u1 -j camera-in 2>/dev/null ||
+      iptables -I nixos-fw -i enp0s20u1 -j camera-in
   '';
   networking.firewall.extraStopCommands = ''
-    iptables -D FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP || true
-    iptables -D FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP || true
+    iptables -D FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP 2>/dev/null || true
+    iptables -D FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP 2>/dev/null || true
+    iptables -D nixos-fw -i enp0s20u1 -j camera-in 2>/dev/null || true
+    iptables -F camera-in 2>/dev/null || true
+    iptables -X camera-in 2>/dev/null || true
   '';
 
   # Reolink LAN CLI for discovery and setup. The released binaries are under a
