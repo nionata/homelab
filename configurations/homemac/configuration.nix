@@ -73,10 +73,13 @@ in
   # or NTP is offered, and forwarding is limited to Tailscale (below), so the
   # hub can't reach the internet or Reolink's cloud. This sorts before the
   # catch-all en* DHCP client network, so it takes precedence for this
-  # interface. Registration steps are in modules/smart-house/reolink.md.
+  # interface. The subnet must not be 172.16.25.0/24. Reolink documents that
+  # the hub breaks on an uplink in that range, likely because it uses the range
+  # internally for its cameras. On it, the hub stopped answering IPv4.
+  # Registration steps are in modules/smart-house/reolink.md.
   systemd.network.networks."10-camera" = {
     matchConfig.Name = "enp0s20u1";
-    address = [ "172.16.25.1/24" ];
+    address = [ "10.25.0.1/24" ];
     networkConfig = {
       DHCPServer = true;
       LinkLocalAddressing = "no";
@@ -95,10 +98,7 @@ in
     dhcpServerStaticLeases = [
       {
         MACAddress = "ec:71:db:62:88:a7";
-        # The hub requests this address in its DHCP Discover. Like the E1 Pro,
-        # it's a saved factory default, so pinning it matches what the hub
-        # expects even after a reset.
-        Address = "172.16.25.79";
+        Address = "10.25.0.79";
       }
     ];
   };
@@ -111,11 +111,11 @@ in
   # Expose the camera subnet over Tailscale so tailnet devices can reach the
   # hub directly, for example the Reolink app on a laptop. The route must be
   # approved once in the Tailscale admin console. Tailscale SNATs subnet
-  # traffic to 172.16.25.1, so the hub needs no route back to the tailnet.
+  # traffic to 10.25.0.1, so the hub needs no route back to the tailnet.
   # "server" turns on IP forwarding.
   services.tailscale = {
     useRoutingFeatures = "server";
-    extraSetFlags = [ "--advertise-routes=172.16.25.0/24" ];
+    extraSetFlags = [ "--advertise-routes=10.25.0.0/24" ];
   };
   # With forwarding on, only forward between the camera link and Tailscale.
   # The hub's default route points at homemac, so this is what keeps it off the

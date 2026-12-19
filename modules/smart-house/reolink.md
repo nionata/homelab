@@ -4,8 +4,8 @@ Reolink devices run fully offline. They never get a Reolink app or cloud account
 
 | Device | MAC | IP | Firmware | Notes |
 | --- | --- | --- | --- | --- |
-| Home Hub Pro | `ec:71:db:62:88:a7` | `172.16.25.79` | v3.3.0.466_26060315 | Registered 2026-12-19. Password in `/root/reolink-hub-password` on homemac |
-| E1 Pro | `ec:71:db:47:a1:b8` | `172.16.25.207` | | Registered earlier (issue #33, `reolink` branch). Password only in HA's config entry |
+| Home Hub Pro | `ec:71:db:62:88:a7` | `10.25.0.79` | v3.3.0.466_26060315 | Registered 2026-12-19. Password in `/root/reolink-hub-password` on homemac |
+| E1 Pro | `ec:71:db:47:a1:b8` | `172.16.25.207` (old subnet) | | Registered earlier (issue #33, `reolink` branch). Not on the link now. Password only in HA's config entry |
 
 ## Finding a device
 
@@ -43,7 +43,11 @@ It happened again after a 2-second link drop at 12:46 that nobody triggered on p
 - No longer on `192.168.0.3`
 - IPv6 link-local `fe80::ee71:dbff:fe62:88a7` answered ping, so the hub itself was up. Its services don't listen on IPv6.
 
-Suspected cause: DHCP offered no router, so the hub had no route back. The DHCP server now offers homemac as the router. Not yet confirmed.
+First theory: DHCP offered no router, so the hub had no route back. The DHCP server now offers homemac as the router, but the hub never renewed its lease after a link bounce, so this couldn't be tested.
+
+Likely cause: the link itself was on `172.16.25.0/24`. Reolink's [Home Hub offline guide](https://support.reolink.com/hc/en-us/articles/26326599823513-Reolink-Home-Hub-Offline-Help) says the hub has trouble when the network it's plugged into uses 172.16.25.x. It probably uses that range internally for its cameras, so replies to `172.16.25.1` go into its own camera network instead of out the Ethernet port. ARP still works because it's link-local. That range came from the E1 Pro on the `reolink` branch, which also asked for a 172.16.25.x address in DHCP, probably a Reolink factory default.
+
+The link moved to `10.25.0.0/24` with the hub pinned at `10.25.0.79`. Don't put Reolink hubs or NVRs on 172.16.25.x.
 
 ## Registering
 
@@ -89,9 +93,9 @@ sudo nix run nixpkgs#jq -- -r '.data.entries[] | select(.domain=="reolink") | .d
 
 ## Remote access over Tailscale
 
-homemac advertises `172.16.25.0/24` as a Tailscale subnet route. After the first deploy, approve the route in the Tailscale admin console (Machines → homemac → Edit route settings). Tailnet clients then reach devices by their `172.16.25.x` address. On macOS, "Use Tailscale subnets" must be on in the Tailscale menu.
+homemac advertises `10.25.0.0/24` as a Tailscale subnet route. After the first deploy, approve the route in the Tailscale admin console (Machines → homemac → Edit route settings). Tailnet clients then reach devices by their `10.25.0.x` address. On macOS, "Use Tailscale subnets" must be on in the Tailscale menu.
 
-In the Reolink app or desktop client, add the device by IP (`172.16.25.79`, port 9000) with user `admin` and its password. Skip any Reolink account sign-in. P2P is off, so the app can only connect by IP.
+In the Reolink app or desktop client, add the device by IP (`10.25.0.79`, port 9000) with user `admin` and its password. Skip any Reolink account sign-in. P2P is off, so the app can only connect by IP.
 
 ## Open questions
 
