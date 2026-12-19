@@ -3,9 +3,9 @@
 Reolink devices run fully offline. They never get a Reolink cloud account. Each one is cabled to homemac's USB Ethernet adapter (`enp0s20u1`), and battery cameras join the Home Hub's own Wi-Fi. See `configurations/homemac/configuration.nix` for the link:
 
 - homemac serves DHCP on `10.25.0.0/24`, pins devices by MAC, offers itself (`10.25.0.1`) as router, and offers no DNS or NTP.
-- homemac only forwards between the link and Tailscale. Devices can't reach the LAN or the internet.
+- homemac only forwards between the hub (`10.25.0.79`) and Tailscale. Devices can't reach the LAN or the internet. A newly plugged-in wired device stays unreachable until it's added to the forwarding rules and route.
 - Devices can't reach homemac itself beyond DHCP (UDP 67) and `reolink-cli discover` replies (UDP 3000). HA talks to them over connections it opens.
-- Tailnet clients reach devices through a `10.25.0.0/24` subnet route.
+- Tailnet clients reach the hub through a `10.25.0.79/32` subnet route.
 
 | Device | MAC | IP | Firmware | Notes |
 | --- | --- | --- | --- | --- |
@@ -159,9 +159,21 @@ The E1 Pro's password was never written down outside HA. Read it from the config
 sudo nix run nixpkgs#jq -- -r '.data.entries[] | select(.title=="E1 Pro") | .data.password' /var/lib/hass/.storage/core.config_entries
 ```
 
+## Discovery in Home Assistant is off by design
+
+HA's Reolink integration only discovers devices through HA's `dhcp` integration. Its `manifest.json` matches hostnames `reolink*`, the MAC prefix `EC71DB*`, and already registered devices. There's no ONVIF, SSDP or WS-Discovery. The `dhcp` integration finds devices by:
+
+- sniffing DHCP requests (raw sockets, on HA's default interface only unless more are enabled)
+- an hourly ARP-table scan
+- device trackers
+
+On a match, `async_step_dhcp` either offers a new device, or updates a known device's IP after confirming its MAC at the new address.
+
+`dhcp` isn't loaded here, which is why the E1 Pro was never discovered (#33). Devices are added by IP and their addresses are pinned by MAC, so discovery would add nothing.
+
 ## Remote access over Tailscale
 
-homemac advertises `10.25.0.0/24` as a Tailscale subnet route. Approve the route once in the Tailscale admin console (Machines → homemac → Edit route settings). On macOS, "Use Tailscale subnets" must be on in the Tailscale menu.
+homemac advertises `10.25.0.79/32` (the hub only) as a Tailscale subnet route. Approve the route in the Tailscale admin console whenever it changes (Machines → homemac → Edit route settings). On macOS, "Use Tailscale subnets" must be on in the Tailscale menu.
 
 `nixos-rebuild switch` didn't start or restart `tailscaled-set` when the route changed. Run `systemctl restart tailscaled-set` after changing `extraSetFlags`.
 
@@ -172,5 +184,4 @@ In the Reolink app or desktop client, add the device by IP (`10.25.0.79`, port 9
 - Does the hub stay reachable on `10.25.0.0/24` through a link drop? If not, something beyond the subnet clash is involved.
 - What listens on the hub's TCP 6666?
 - Confirm a Baichuan push event reaches HA once a camera is paired.
-- HA's UI discovery never found the E1 Pro (#33). The `dhcp` component and ONVIF were suspects. Adding the device by IP works.
 - Streaming latency. Compare RTSP, RTMP and FLV in the integration's options, or try go2rtc/WebRTC.

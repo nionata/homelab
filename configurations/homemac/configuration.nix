@@ -5,6 +5,8 @@
 let
   # homepi over Tailscale
   kioskIp = "100.80.209.122/32";
+  # Reolink Home Hub Pro on the camera link. The only device reachable there.
+  hubIp = "10.25.0.79";
 in
 {
   imports = [
@@ -98,7 +100,7 @@ in
     dhcpServerStaticLeases = [
       {
         MACAddress = "ec:71:db:62:88:a7";
-        Address = "10.25.0.79";
+        Address = hubIp;
       }
     ];
   };
@@ -108,18 +110,20 @@ in
     3000
   ];
 
-  # Expose the camera subnet over Tailscale so tailnet devices can reach the
-  # hub directly, for example the Reolink app on a laptop. The route must be
-  # approved once in the Tailscale admin console. Tailscale SNATs subnet
-  # traffic to 10.25.0.1, so the hub needs no route back to the tailnet.
-  # "server" turns on IP forwarding.
+  # Expose only the hub over Tailscale so tailnet devices can reach it
+  # directly, for example the Reolink app on a laptop. The route must be
+  # approved in the Tailscale admin console whenever it changes, and
+  # tailscaled-set must be restarted after a deploy that changes it. Tailscale
+  # SNATs subnet traffic to 10.25.0.1, so the hub needs no route back to the
+  # tailnet. "server" turns on IP forwarding.
   services.tailscale = {
     useRoutingFeatures = "server";
-    extraSetFlags = [ "--advertise-routes=10.25.0.0/24" ];
+    extraSetFlags = [ "--advertise-routes=${hubIp}/32" ];
   };
-  # With forwarding on, only forward between the camera link and Tailscale.
-  # The hub's default route points at homemac, so this is what keeps it off the
-  # LAN and the internet.
+  # With forwarding on, only forward between the hub and Tailscale. Any other
+  # device plugged into the link stays unreachable until it's added here. The
+  # hub's default route points at homemac, so this is also what keeps it off
+  # the LAN and the internet.
   #
   # The hub also gets no access to homemac itself beyond DHCP and discovery
   # replies. HA reaches the hub over connections it opens (HTTPS, Baichuan on
@@ -127,10 +131,18 @@ in
   # blocks HA's ONVIF webhook (8123), a fallback that isn't needed while HA
   # gets Baichuan push events. The checks keep reloads from duplicating rules.
   networking.firewall.extraCommands = ''
-    iptables -C FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP 2>/dev/null ||
-      iptables -I FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP
-    iptables -C FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP 2>/dev/null ||
-      iptables -I FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP
+    # Earlier versions of these rules. Drop them if a reload left them behind.
+    iptables -D FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP 2>/dev/null || true
+    iptables -D FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP 2>/dev/null || true
+
+    iptables -N camera-fwd 2>/dev/null || iptables -F camera-fwd
+    iptables -A camera-fwd -i tailscale0 -o enp0s20u1 -d ${hubIp} -j RETURN
+    iptables -A camera-fwd -i enp0s20u1 -o tailscale0 -s ${hubIp} -j RETURN
+    iptables -A camera-fwd -j DROP
+    iptables -C FORWARD -i enp0s20u1 -j camera-fwd 2>/dev/null ||
+      iptables -I FORWARD -i enp0s20u1 -j camera-fwd
+    iptables -C FORWARD -o enp0s20u1 -j camera-fwd 2>/dev/null ||
+      iptables -I FORWARD -o enp0s20u1 -j camera-fwd
 
     iptables -N camera-in 2>/dev/null || iptables -F camera-in
     iptables -A camera-in -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
@@ -141,8 +153,10 @@ in
       iptables -I nixos-fw -i enp0s20u1 -j camera-in
   '';
   networking.firewall.extraStopCommands = ''
-    iptables -D FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP 2>/dev/null || true
-    iptables -D FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP 2>/dev/null || true
+    iptables -D FORWARD -i enp0s20u1 -j camera-fwd 2>/dev/null || true
+    iptables -D FORWARD -o enp0s20u1 -j camera-fwd 2>/dev/null || true
+    iptables -F camera-fwd 2>/dev/null || true
+    iptables -X camera-fwd 2>/dev/null || true
     iptables -D nixos-fw -i enp0s20u1 -j camera-in 2>/dev/null || true
     iptables -F camera-in 2>/dev/null || true
     iptables -X camera-in 2>/dev/null || true
