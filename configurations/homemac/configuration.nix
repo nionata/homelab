@@ -115,7 +115,9 @@ in
   # approved in the Tailscale admin console whenever it changes, and
   # tailscaled-set must be restarted after a deploy that changes it. Tailscale
   # SNATs subnet traffic to 10.25.0.1, so the hub needs no route back to the
-  # tailnet. "server" turns on IP forwarding.
+  # tailnet. "server" turns on IP forwarding (IPv4 and IPv6) and loose
+  # reverse-path filtering. Tailscale doesn't change these itself, and without
+  # forwarding the advertised route does nothing.
   services.tailscale = {
     useRoutingFeatures = "server";
     extraSetFlags = [ "--advertise-routes=${hubIp}/32" ];
@@ -146,6 +148,13 @@ in
     iptables -C FORWARD -o enp0s20u1 -j camera-fwd 2>/dev/null ||
       iptables -I FORWARD -o enp0s20u1 -j camera-fwd
 
+    # useRoutingFeatures also turns on IPv6 forwarding. The link carries no
+    # routable IPv6, but never forward any to or from it.
+    ip6tables -C FORWARD -i enp0s20u1 -j DROP 2>/dev/null ||
+      ip6tables -I FORWARD -i enp0s20u1 -j DROP
+    ip6tables -C FORWARD -o enp0s20u1 -j DROP 2>/dev/null ||
+      ip6tables -I FORWARD -o enp0s20u1 -j DROP
+
     iptables -N camera-in 2>/dev/null || iptables -F camera-in
     iptables -A camera-in -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
     iptables -A camera-in -p udp --dport 67 -j RETURN
@@ -158,6 +167,8 @@ in
     iptables -D FORWARD -i enp0s20u1 -j camera-fwd 2>/dev/null || true
     iptables -D FORWARD -o enp0s20u1 -j camera-fwd 2>/dev/null || true
     iptables -F camera-fwd 2>/dev/null || true
+    ip6tables -D FORWARD -i enp0s20u1 -j DROP 2>/dev/null || true
+    ip6tables -D FORWARD -o enp0s20u1 -j DROP 2>/dev/null || true
     iptables -X camera-fwd 2>/dev/null || true
     iptables -D nixos-fw -i enp0s20u1 -j camera-in 2>/dev/null || true
     iptables -F camera-in 2>/dev/null || true
