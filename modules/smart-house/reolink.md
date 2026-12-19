@@ -34,6 +34,8 @@ sudo ip addr del 192.168.0.1/24 dev enp0s20u1
 
 Pin the requested address with a `dhcpServerStaticLeases` entry so the device keeps it, even after a reset.
 
+When the Home Hub Pro moved from its fallback IP to the DHCP lease while running, it kept answering ARP and broadcasting discovery from the new address but ignored every TCP connection, on both addresses. Replugging Ethernet didn't help. A power cycle did: about 35 seconds after boot, ports 9000, 443, 554 and 8000 were open on `172.16.25.79`, and the registered password and P2P off had persisted. Power-cycle a device after its first DHCP lease.
+
 ## Registering
 
 Factory state: admin password blank, every port disabled except Baichuan (9000). HTTP(S), RTSP, RTMP and ONVIF are off. P2P (the cloud relay) is on.
@@ -50,6 +52,21 @@ sudo nix shell --impure --expr \
 For the hub, P2P was disabled afterwards with a direct `SetP2p` HTTP call, which has since been folded into the script. Result on the hub: `ModifyUser` returned `rspCode 200`. Logging in with the blank password now fails with `invalidusernameorpassword`, and the new password works. Ports are now HTTPS 443, RTSP 554 and ONVIF 8000, with HTTP and RTMP still off. P2P reads `enable: 0`. NTP is left pointing at `pool.ntp.org`, which the hub can't reach.
 
 The `reolink` branch README has the script used for the E1 Pro. It sent the same `ModifyUser` and `set_net_port` calls through `Host(ip, "admin", "", port=9000)`, without enabling HTTPS first.
+
+## Pairing battery cameras to the hub
+
+Battery cameras (like the Argus Magi) join the hub's own Wi-Fi, not the house Wi-Fi.
+
+`reolink-cli hub add` can bind a camera to a hub channel by UID, but it needs a running gateway, and the hub has to be able to reach the camera already. Tried on 2026-12-19 with a factory-fresh Magi, while the hub was still at `172.16.25.79`:
+
+```bash
+systemd-run --unit=reolink-gateway-tmp --collect reolink-cli gateway start --addr 127.0.0.1:19000
+REOLINK_GATEWAY_ADDR=127.0.0.1:19000 reolink-cli hub add --host 172.16.25.79 --user admin --password-stdin \
+  --channel 0 --device-uid <camera UID from its sticker> --device-empty-password < /root/reolink-hub-password
+systemctl stop reolink-gateway-tmp
+```
+
+The hub answered `Hub could not connect to the child (code=406)` and channel 0 stayed empty. A new camera has no Wi-Fi credentials yet, so the Reolink app has to provision it first. Add the hub in the app over Tailscale, then use "+" on the hub to add the camera.
 
 ## Adding to Home Assistant
 
