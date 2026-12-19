@@ -1,16 +1,11 @@
-"""Register a factory-fresh Reolink device fully offline, with no Reolink app or cloud account.
-
-A factory-fresh Reolink device has a blank admin password and only its
-Baichuan port (9000) enabled. This logs in over Baichuan, enables HTTPS, sets
-the admin password, enables RTSP and ONVIF for Home Assistant, and turns off
-P2P (Reolink's cloud relay).
+"""Register a factory-fresh Reolink device offline. See reolink.md.
 
 Usage, as root on homemac:
   nix shell --impure --expr \
     '(builtins.getFlake "nixpkgs").legacyPackages.x86_64-linux.python3.withPackages (p: [p.reolink-aio])' \
     -c python3 -I reolink-register.py <ip> <password-file>
 
-The password file holds letters and digits only, at most 31 characters.
+The password: letters and digits only, at most 31 characters.
 """
 
 import asyncio

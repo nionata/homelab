@@ -337,9 +337,7 @@
         media_content_id: "media-source://media_source/local/tones/door-{{ 'open' if is_state('binary_sensor.sonoff_snzb_04pr2', 'on') else 'closed' }}.flac"
         media_content_type: music
 
-# The Home Hub Pro can't reach NTP (its link has no internet, by design), so
-# HA pushes homemac's clock to it over Baichuan once a day.
-# TODO(#69): serve NTP from homemac on the camera link and drop this.
+# The Home Hub Pro has no NTP. TODO(#69): serve NTP and drop this.
 - id: reolink_hub_time_sync
   alias: Reolink Hub Time Sync
   triggers:

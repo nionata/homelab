@@ -5,8 +5,10 @@
 let
   # homepi over Tailscale
   kioskIp = "100.80.209.122/32";
-  # Reolink Home Hub Pro on the camera link. The only device reachable there.
+  # Reolink Home Hub Pro and its uplink (USB Ethernet). See
+  # modules/smart-house/reolink.md.
   hubIp = "10.25.0.79";
+  hubIf = "enp0s20u1";
 in
 {
   imports = [
@@ -70,17 +72,10 @@ in
     }
   ];
 
-  # Reolink Home Hub Pro, cabled directly to the USB Ethernet adapter. homemac
-  # runs a DHCP server on this link and pins the hub's address by MAC. No DNS
-  # or NTP is offered, and forwarding is limited to Tailscale (below), so the
-  # hub can't reach the internet or Reolink's cloud. This sorts before the
-  # catch-all en* DHCP client network, so it takes precedence for this
-  # interface. The subnet must not be 172.16.25.0/24. Reolink documents that
-  # the hub breaks on an uplink in that range, likely because it uses the range
-  # internally for its cameras. On it, the hub stopped answering IPv4.
-  # Registration steps are in modules/smart-house/reolink.md.
-  systemd.network.networks."10-camera" = {
-    matchConfig.Name = "enp0s20u1";
+  # Hub uplink: DHCP for the hub only, no DNS or NTP. Never 172.16.25.0/24,
+  # which the hub uses internally.
+  systemd.network.networks."10-hub-uplink" = {
+    matchConfig.Name = hubIf;
     address = [ "10.25.0.1/24" ];
     networkConfig = {
       DHCPServer = true;
@@ -91,9 +86,6 @@ in
       PoolOffset = 100;
       PoolSize = 20;
       EmitDNS = false;
-      # homemac is offered as the router, so the hub has a route back to any
-      # address. The forwarding rules below still keep it off the LAN and the
-      # internet.
       EmitRouter = true;
       EmitNTP = false;
     };
@@ -104,79 +96,59 @@ in
       }
     ];
   };
-  # 67 serves DHCP. 3000 receives replies to reolink-cli's discovery broadcast.
-  networking.firewall.interfaces.enp0s20u1.allowedUDPPorts = [
+  # DHCP, and replies to reolink-cli discover
+  networking.firewall.interfaces.${hubIf}.allowedUDPPorts = [
     67
     3000
   ];
 
-  # Expose only the hub over Tailscale so tailnet devices can reach it
-  # directly, for example the Reolink app on a laptop. The route must be
-  # approved in the Tailscale admin console whenever it changes, and
-  # tailscaled-set must be restarted after a deploy that changes it. Tailscale
-  # SNATs subnet traffic to 10.25.0.1, so the hub needs no route back to the
-  # tailnet. "server" turns on IP forwarding (IPv4 and IPv6) and loose
-  # reverse-path filtering. Tailscale doesn't change these itself, and without
-  # forwarding the advertised route does nothing.
+  # Route the hub to the tailnet. "server" enables IP forwarding.
   services.tailscale = {
     useRoutingFeatures = "server";
     extraSetFlags = [ "--advertise-routes=${hubIp}/32" ];
   };
-  # With forwarding on, tailnet clients may open connections to the hub, and
-  # the hub may only reply. It can't start connections into the tailnet, the
-  # LAN or the internet, even though its default route points at homemac. Any
-  # other device plugged into the link stays unreachable until it's added
-  # here.
-  #
-  # The hub also gets no access to homemac itself beyond DHCP and discovery
-  # replies. HA reaches the hub over connections it opens (HTTPS, Baichuan on
-  # 9000, RTSP), and replies to those pass as established traffic. This also
-  # blocks HA's ONVIF webhook (8123), a fallback that isn't needed while HA
-  # gets Baichuan push events. The checks keep reloads from duplicating rules.
+  # Stay active so a switch re-applies changed flags
+  systemd.services.tailscaled-set.serviceConfig.RemainAfterExit = true;
+
+  # Tailnet may connect to the hub, and the hub may only reply. It reaches
+  # homemac only for DHCP and discovery replies.
   networking.firewall.extraCommands = ''
-    # Earlier versions of these rules. Drop them if a reload left them behind.
-    iptables -D FORWARD -i enp0s20u1 ! -o tailscale0 -j DROP 2>/dev/null || true
-    iptables -D FORWARD -o enp0s20u1 ! -i tailscale0 -j DROP 2>/dev/null || true
-
-    iptables -N camera-fwd 2>/dev/null || iptables -F camera-fwd
-    iptables -A camera-fwd -i tailscale0 -o enp0s20u1 -d ${hubIp} -j RETURN
-    iptables -A camera-fwd -i enp0s20u1 -o tailscale0 -s ${hubIp} \
+    iptables -N hub-fwd 2>/dev/null || iptables -F hub-fwd
+    iptables -A hub-fwd -i tailscale0 -o ${hubIf} -d ${hubIp} -j RETURN
+    iptables -A hub-fwd -i ${hubIf} -o tailscale0 -s ${hubIp} \
       -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-    iptables -A camera-fwd -j DROP
-    iptables -C FORWARD -i enp0s20u1 -j camera-fwd 2>/dev/null ||
-      iptables -I FORWARD -i enp0s20u1 -j camera-fwd
-    iptables -C FORWARD -o enp0s20u1 -j camera-fwd 2>/dev/null ||
-      iptables -I FORWARD -o enp0s20u1 -j camera-fwd
+    iptables -A hub-fwd -j DROP
+    iptables -C FORWARD -i ${hubIf} -j hub-fwd 2>/dev/null ||
+      iptables -I FORWARD -i ${hubIf} -j hub-fwd
+    iptables -C FORWARD -o ${hubIf} -j hub-fwd 2>/dev/null ||
+      iptables -I FORWARD -o ${hubIf} -j hub-fwd
 
-    # useRoutingFeatures also turns on IPv6 forwarding. The link carries no
-    # routable IPv6, but never forward any to or from it.
-    ip6tables -C FORWARD -i enp0s20u1 -j DROP 2>/dev/null ||
-      ip6tables -I FORWARD -i enp0s20u1 -j DROP
-    ip6tables -C FORWARD -o enp0s20u1 -j DROP 2>/dev/null ||
-      ip6tables -I FORWARD -o enp0s20u1 -j DROP
+    ip6tables -C FORWARD -i ${hubIf} -j DROP 2>/dev/null ||
+      ip6tables -I FORWARD -i ${hubIf} -j DROP
+    ip6tables -C FORWARD -o ${hubIf} -j DROP 2>/dev/null ||
+      ip6tables -I FORWARD -o ${hubIf} -j DROP
 
-    iptables -N camera-in 2>/dev/null || iptables -F camera-in
-    iptables -A camera-in -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-    iptables -A camera-in -p udp --dport 67 -j RETURN
-    iptables -A camera-in -p udp --dport 3000 -j RETURN
-    iptables -A camera-in -j DROP
-    iptables -C nixos-fw -i enp0s20u1 -j camera-in 2>/dev/null ||
-      iptables -I nixos-fw -i enp0s20u1 -j camera-in
+    iptables -N hub-in 2>/dev/null || iptables -F hub-in
+    iptables -A hub-in -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+    iptables -A hub-in -p udp --dport 67 -j RETURN
+    iptables -A hub-in -p udp --dport 3000 -j RETURN
+    iptables -A hub-in -j DROP
+    iptables -C nixos-fw -i ${hubIf} -j hub-in 2>/dev/null ||
+      iptables -I nixos-fw -i ${hubIf} -j hub-in
   '';
   networking.firewall.extraStopCommands = ''
-    iptables -D FORWARD -i enp0s20u1 -j camera-fwd 2>/dev/null || true
-    iptables -D FORWARD -o enp0s20u1 -j camera-fwd 2>/dev/null || true
-    iptables -F camera-fwd 2>/dev/null || true
-    ip6tables -D FORWARD -i enp0s20u1 -j DROP 2>/dev/null || true
-    ip6tables -D FORWARD -o enp0s20u1 -j DROP 2>/dev/null || true
-    iptables -X camera-fwd 2>/dev/null || true
-    iptables -D nixos-fw -i enp0s20u1 -j camera-in 2>/dev/null || true
-    iptables -F camera-in 2>/dev/null || true
-    iptables -X camera-in 2>/dev/null || true
+    iptables -D FORWARD -i ${hubIf} -j hub-fwd 2>/dev/null || true
+    iptables -D FORWARD -o ${hubIf} -j hub-fwd 2>/dev/null || true
+    iptables -F hub-fwd 2>/dev/null || true
+    iptables -X hub-fwd 2>/dev/null || true
+    ip6tables -D FORWARD -i ${hubIf} -j DROP 2>/dev/null || true
+    ip6tables -D FORWARD -o ${hubIf} -j DROP 2>/dev/null || true
+    iptables -D nixos-fw -i ${hubIf} -j hub-in 2>/dev/null || true
+    iptables -F hub-in 2>/dev/null || true
+    iptables -X hub-in 2>/dev/null || true
   '';
 
-  # Reolink LAN CLI for discovery and setup. The released binaries are under a
-  # proprietary EULA.
+  # Reolink LAN CLI. The released binaries are unfree.
   nixpkgs.config.allowUnfreePredicate = pkg: pkgs.lib.getName pkg == "reolink-cli";
   environment.systemPackages = [ pkgs.reolink-cli ];
 
