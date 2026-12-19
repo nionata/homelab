@@ -151,7 +151,7 @@ How HA talks to the hub (from HA 2026.10.4 `components/reolink/host.py` and reol
 - **RTSP 554:** video streams.
 - **ONVIF 8000:** only used if no Baichuan push arrives. ONVIF push goes through HA's webhook on 8123, which the camera link can't reach. The long-polling fallback is started by HA, so it still works.
 
-**Time:** the hub's NTP points at `pool.ntp.org`, which it can't reach. `button.reolink_home_hub_pro_synchronize_time` sets the hub's clock to homemac's over Baichuan: it reads the time settings with cmd 104, then writes the time. The `reolink_hub_time_sync` automation presses it daily at 03:30. That was chosen over serving NTP from homemac, which would mean replacing `systemd-timesyncd` with a server and letting the hub reach UDP 123.
+**Time:** the hub's NTP points at `pool.ntp.org`, which it can't reach. `button.reolink_home_hub_pro_synchronize_time` sets the hub's clock to homemac's over Baichuan: it reads the time settings with cmd 104, then writes the time. The `reolink_hub_time_sync` automation presses it daily at 03:30. Serving NTP from homemac instead is tracked in #69. It means replacing `systemd-timesyncd` with a server and letting the hub reach UDP 123.
 
 **Firmware:** HA reads the hub's version through its API and checks Reolink's download center (`reolink.com/wp-json/reo-v2/download/...`) from homemac. Installing first asks the hub to upgrade itself online (`UpgradeOnline`), which fails without internet. reolink_aio then downloads the firmware itself and uploads it to the hub over HTTPS.
 

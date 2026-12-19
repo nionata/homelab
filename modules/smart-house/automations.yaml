@@ -339,6 +339,7 @@
 
 # The Home Hub Pro can't reach NTP (its link has no internet, by design), so
 # HA pushes homemac's clock to it over Baichuan once a day.
+# TODO(#69): serve NTP from homemac on the camera link and drop this.
 - id: reolink_hub_time_sync
   alias: Reolink Hub Time Sync
   triggers:
