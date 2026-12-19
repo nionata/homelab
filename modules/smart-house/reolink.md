@@ -3,7 +3,7 @@
 Reolink devices run fully offline. They never get a Reolink cloud account. Each one is cabled to homemac's USB Ethernet adapter (`enp0s20u1`), and battery cameras join the Home Hub's own Wi-Fi. See `configurations/homemac/configuration.nix` for the link:
 
 - homemac serves DHCP on `10.25.0.0/24`, pins devices by MAC, offers itself (`10.25.0.1`) as router, and offers no DNS or NTP.
-- homemac only forwards between the hub (`10.25.0.79`) and Tailscale. Devices can't reach the LAN or the internet. A newly plugged-in wired device stays unreachable until it's added to the forwarding rules and route.
+- homemac only forwards tailnet connections to the hub (`10.25.0.79`) and the hub's replies. The hub can't start connections to the tailnet, the LAN or the internet. A newly plugged-in wired device stays unreachable until it's added to the forwarding rules and route.
 - Devices can't reach homemac itself beyond DHCP (UDP 67) and `reolink-cli discover` replies (UDP 3000). HA talks to them over connections it opens.
 - Tailnet clients reach the hub through a `10.25.0.79/32` subnet route.
 

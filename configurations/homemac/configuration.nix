@@ -120,10 +120,11 @@ in
     useRoutingFeatures = "server";
     extraSetFlags = [ "--advertise-routes=${hubIp}/32" ];
   };
-  # With forwarding on, only forward between the hub and Tailscale. Any other
-  # device plugged into the link stays unreachable until it's added here. The
-  # hub's default route points at homemac, so this is also what keeps it off
-  # the LAN and the internet.
+  # With forwarding on, tailnet clients may open connections to the hub, and
+  # the hub may only reply. It can't start connections into the tailnet, the
+  # LAN or the internet, even though its default route points at homemac. Any
+  # other device plugged into the link stays unreachable until it's added
+  # here.
   #
   # The hub also gets no access to homemac itself beyond DHCP and discovery
   # replies. HA reaches the hub over connections it opens (HTTPS, Baichuan on
@@ -137,7 +138,8 @@ in
 
     iptables -N camera-fwd 2>/dev/null || iptables -F camera-fwd
     iptables -A camera-fwd -i tailscale0 -o enp0s20u1 -d ${hubIp} -j RETURN
-    iptables -A camera-fwd -i enp0s20u1 -o tailscale0 -s ${hubIp} -j RETURN
+    iptables -A camera-fwd -i enp0s20u1 -o tailscale0 -s ${hubIp} \
+      -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
     iptables -A camera-fwd -j DROP
     iptables -C FORWARD -i enp0s20u1 -j camera-fwd 2>/dev/null ||
       iptables -I FORWARD -i enp0s20u1 -j camera-fwd
