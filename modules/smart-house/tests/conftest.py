@@ -40,8 +40,8 @@ AUTOMATIONS = os.environ.get("AUTOMATIONS", MODULE_DIR / "automations.yaml")
 SCRIPTS = os.environ.get("SCRIPTS", MODULE_DIR / "scripts.yaml")
 
 PANEL = "alarm_control_panel.home_alarm"
-DOOR = "binary_sensor.back_door_back_door"
-DOOR_TAMPER = "binary_sensor.back_door_back_door_tamper"
+DOOR = "binary_sensor.kitchen_back_door"
+DOOR_TAMPER = "binary_sensor.kitchen_back_door_tamper"
 SIREN_TAMPER = "binary_sensor.sonoff_snzb_09p_tamper"
 SIREN = "switch.sonoff_snzb_09p_siren_on"
 
