@@ -1,5 +1,7 @@
 """One test per requirement in ../alarm.md, named after its id."""
 
+import pytest
+
 from conftest import DOOR, DOOR_TAMPER, SIREN_TAMPER, Alarm
 
 ARMED_HOME = "The alarm is set to home."
@@ -243,6 +245,17 @@ async def test_t8_new_sensors_join_by_device_class(alarm: Alarm) -> None:
     await alarm.arm_home()
     assert alarm.state == "disarmed"
     assert said(alarm, "Can't arm. The back door is open.")
+
+    # Two open doors are named together.
+    await alarm.open_door()
+    alarm.clear()
+    await alarm.arm_home()
+    assert alarm.state == "disarmed"
+    # In HA's state order, which this doesn't depend on
+    assert said(alarm, "Can't arm. The back door and the door are open.") or said(
+        alarm, "Can't arm. The door and the back door are open."
+    )
+    await alarm.close_door()
     await alarm.set(back_door, "off")
 
     # A window or a new tamper sensor trips the alarm. Other classes don't.
@@ -347,52 +360,79 @@ async def test_b4_triple_press_does_nothing(alarm: Alarm) -> None:
 
 # --- Door chime ---
 
+TONES = "media-source://media_source/local/tones/"
+OPEN_TONE = TONES + "door-open.flac"
+CLOSED_TONE = TONES + "door-closed.flac"
+
+
+async def add_sensor(alarm: Alarm, entity_id: str, state: str, device_class: str) -> None:
+    alarm.hass.states.async_set(entity_id, state, {"device_class": device_class})
+    await alarm.settle()
+
 
 async def test_c1_door_chime(alarm: Alarm) -> None:
-    tones = "media-source://media_source/local/tones/"
-
     await alarm.open_door()
     await alarm.close_door()
-    assert alarm.played == [tones + "door-open.flac", tones + "door-closed.flac"]
-    alarm.clear()
+    assert alarm.played == [OPEN_TONE, CLOSED_TONE]
 
-    await alarm.set(DOOR, "unavailable")
-    await alarm.set(DOOR, "on")
-    await alarm.set(DOOR, "unavailable")
-    await alarm.set(DOOR, "off")
-    assert alarm.played == []
 
-    # Another door, found by its device class
-    garage = "binary_sensor.garage_door"
-    alarm.hass.states.async_set(garage, "off", {"device_class": "garage_door"})
-    await alarm.settle()
-    await alarm.set(garage, "on")
-    await alarm.set(garage, "off")
-    assert alarm.played == [tones + "door-open.flac", tones + "door-closed.flac"]
-    alarm.clear()
+# Listed here, not read from door_classes.yaml, so dropping one there fails
+@pytest.mark.parametrize("device_class", ["door", "opening", "window", "garage_door"])
+async def test_c1_door_chime_every_door_class(alarm: Alarm, device_class: str) -> None:
+    door = f"binary_sensor.new_{device_class}"
+    await add_sensor(alarm, door, "off", device_class)
+    await alarm.set(door, "on")
+    await alarm.set(door, "off")
+    assert alarm.played == [OPEN_TONE, CLOSED_TONE]
 
-    # Not a door: tamper, or a plug's opening sensor shown as power
+
+async def test_c1_door_chime_ignores_other_sensors(alarm: Alarm) -> None:
+    # Tamper, or a plug's opening sensor shown as power
     for entity_id, device_class in [(DOOR_TAMPER, "tamper"), ("binary_sensor.plug_opening", "power")]:
-        alarm.hass.states.async_set(entity_id, "off", {"device_class": device_class})
-        await alarm.settle()
+        await add_sensor(alarm, entity_id, "off", device_class)
         await alarm.set(entity_id, "on")
         await alarm.set(entity_id, "off")
-    assert alarm.played == []
 
-    # Not a door: a garage door opener, a cover with a door class
+    # A garage door opener: a cover, with a door class
     opener = "cover.garage_door_opener"
-    alarm.hass.states.async_set(opener, "closed", {"device_class": "garage_door"})
-    await alarm.settle()
+    await add_sensor(alarm, opener, "closed", "garage_door")
     await alarm.set(opener, "open")
     await alarm.set(opener, "closed")
+
+    assert alarm.played == []
+
+
+async def test_c1_door_chime_ignores_unavailable_and_unknown(alarm: Alarm) -> None:
+    for gone in ("unavailable", "unknown"):
+        await alarm.set(DOOR, gone)
+        await alarm.set(DOOR, "on")
+        await alarm.set(DOOR, gone)
+        await alarm.set(DOOR, "off")
+    assert alarm.played == []
+
+
+async def test_c1_door_chime_ignores_attribute_changes(alarm: Alarm) -> None:
+    await alarm.open_door()
+    alarm.clear()
+
+    # Same state, new attributes: a state_changed event, but not a door change
+    attributes = {**alarm.hass.states.get(DOOR).attributes, "battery": 80}
+    alarm.hass.states.async_set(DOOR, "on", attributes)
+    await alarm.settle()
     assert alarm.played == []
 
 
 async def test_c1_door_chime_manual_run_fails(alarm: Alarm) -> None:
-    # A manual Run has no state change to pick a tone from
+    runs = []
+    alarm.hass.bus.async_listen("automation_triggered", runs.append)
+
     await alarm.hass.services.async_call(
         "automation", "trigger", {"entity_id": "automation.door_chime"}, blocking=True
     )
     await alarm.settle()
-    assert alarm.played == []
 
+    # It ran and set the volume, then failed at play_media with no trigger to
+    # pick a tone from.
+    assert [run.data["entity_id"] for run in runs] == ["automation.door_chime"]
+    assert len(alarm.volume_set) == 1
+    assert alarm.played == []

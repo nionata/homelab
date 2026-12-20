@@ -80,6 +80,7 @@ class Alarm:
     freezer: FrozenDateTimeFactory
     speech: list[ServiceCall]
     play_media: list[ServiceCall]
+    volume_set: list[ServiceCall]
     switch_on: list[ServiceCall]
     switch_off: list[ServiceCall]
     states: list[str] = field(default_factory=list)
@@ -109,7 +110,7 @@ class Alarm:
 
     def clear(self) -> None:
         """Forget recorded calls, to assert on what happens next."""
-        for calls in (self.speech, self.play_media, self.switch_on, self.switch_off):
+        for calls in (self.speech, self.play_media, self.volume_set, self.switch_on, self.switch_off):
             calls.clear()
         self.states.clear()
 
@@ -203,10 +204,10 @@ async def alarm(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> Alarm:
         freezer=freezer,
         speech=async_mock_service(hass, "tts", "speak"),
         play_media=async_mock_service(hass, "media_player", "play_media"),
+        volume_set=async_mock_service(hass, "media_player", "volume_set"),
         switch_on=async_mock_service(hass, "switch", "turn_on"),
         switch_off=async_mock_service(hass, "switch", "turn_off"),
     )
-    async_mock_service(hass, "media_player", "volume_set")
     async_mock_service(hass, "select", "select_option")
 
     # The button's automations use ZHA device triggers. Those need a device in
