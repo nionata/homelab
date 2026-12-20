@@ -6,6 +6,12 @@ on:
     branches:
       - master
 
+# A new push to a PR cancels that PR's older runs. Other runs get a group of
+# their own, so master runs are never cancelled or dropped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   nix-flake:
     runs-on: ubuntu-latest
