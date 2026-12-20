@@ -1,9 +1,6 @@
-"""Register a factory-fresh Reolink device offline. See reolink.md.
+"""Register a factory-fresh Reolink device offline. See modules/reolink/README.md.
 
-Usage, as root on homemac:
-  nix shell --impure --expr \
-    '(builtins.getFlake "nixpkgs").legacyPackages.x86_64-linux.python3.withPackages (p: [p.reolink-aio])' \
-    -c python3 -I reolink-register.py <ip> <password-file>
+Usage: sudo reolink-register <ip> <password-file>
 
 The password: letters and digits only, at most 31 characters.
 """

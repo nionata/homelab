@@ -5,10 +5,6 @@
 let
   # homepi over Tailscale
   kioskIp = "100.80.209.122/32";
-  # Reolink Home Hub Pro and its uplink (USB Ethernet). See
-  # modules/smart-house/reolink.md.
-  hubIp = "10.25.0.79";
-  hubIf = "enp0s20u1";
 in
 {
   imports = [
@@ -59,6 +55,15 @@ in
       percent = 50;
     };
     powerMetrics.enable = true;
+    reolink = {
+      enable = true;
+      hub = {
+        interface = "enp0s20u1";
+        macAddress = "ec:71:db:62:88:a7";
+      };
+      tailscaleRoute = true;
+      tools = true;
+    };
   };
 
   # The homepi kiosk logs in without a password. It's matched by its Tailscale
@@ -72,85 +77,10 @@ in
     }
   ];
 
-  # Hub uplink: DHCP for the hub only, no DNS or NTP. Never 172.16.25.0/24,
-  # which the hub uses internally.
-  systemd.network.networks."10-hub-uplink" = {
-    matchConfig.Name = hubIf;
-    address = [ "10.25.0.1/24" ];
-    networkConfig = {
-      DHCPServer = true;
-      LinkLocalAddressing = "no";
-      IPv6AcceptRA = false;
-    };
-    dhcpServerConfig = {
-      PoolOffset = 100;
-      PoolSize = 20;
-      EmitDNS = false;
-      EmitRouter = true;
-      EmitNTP = false;
-    };
-    dhcpServerStaticLeases = [
-      {
-        MACAddress = "ec:71:db:62:88:a7";
-        Address = hubIp;
-      }
-    ];
-  };
-  # DHCP, and replies to reolink-cli discover
-  networking.firewall.interfaces.${hubIf}.allowedUDPPorts = [
-    67
-    3000
-  ];
-
-  # Route the hub to the tailnet. "server" enables IP forwarding.
-  services.tailscale = {
-    useRoutingFeatures = "server";
-    extraSetFlags = [ "--advertise-routes=${hubIp}/32" ];
-  };
-  # Stay active so a switch re-applies changed flags
-  systemd.services.tailscaled-set.serviceConfig.RemainAfterExit = true;
-
-  # Tailnet may connect to the hub, and the hub may only reply. It reaches
-  # homemac only for DHCP and discovery replies.
-  networking.firewall.extraCommands = ''
-    iptables -N hub-fwd 2>/dev/null || iptables -F hub-fwd
-    iptables -A hub-fwd -i tailscale0 -o ${hubIf} -d ${hubIp} -j RETURN
-    iptables -A hub-fwd -i ${hubIf} -o tailscale0 -s ${hubIp} \
-      -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-    iptables -A hub-fwd -j DROP
-    iptables -C FORWARD -i ${hubIf} -j hub-fwd 2>/dev/null ||
-      iptables -I FORWARD -i ${hubIf} -j hub-fwd
-    iptables -C FORWARD -o ${hubIf} -j hub-fwd 2>/dev/null ||
-      iptables -I FORWARD -o ${hubIf} -j hub-fwd
-
-    ip6tables -C FORWARD -i ${hubIf} -j DROP 2>/dev/null ||
-      ip6tables -I FORWARD -i ${hubIf} -j DROP
-    ip6tables -C FORWARD -o ${hubIf} -j DROP 2>/dev/null ||
-      ip6tables -I FORWARD -o ${hubIf} -j DROP
-
-    iptables -N hub-in 2>/dev/null || iptables -F hub-in
-    iptables -A hub-in -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-    iptables -A hub-in -p udp --dport 67 -j RETURN
-    iptables -A hub-in -p udp --dport 3000 -j RETURN
-    iptables -A hub-in -j DROP
-    iptables -C nixos-fw -i ${hubIf} -j hub-in 2>/dev/null ||
-      iptables -I nixos-fw -i ${hubIf} -j hub-in
-  '';
-  networking.firewall.extraStopCommands = ''
-    iptables -D FORWARD -i ${hubIf} -j hub-fwd 2>/dev/null || true
-    iptables -D FORWARD -o ${hubIf} -j hub-fwd 2>/dev/null || true
-    iptables -F hub-fwd 2>/dev/null || true
-    iptables -X hub-fwd 2>/dev/null || true
-    ip6tables -D FORWARD -i ${hubIf} -j DROP 2>/dev/null || true
-    ip6tables -D FORWARD -o ${hubIf} -j DROP 2>/dev/null || true
-    iptables -D nixos-fw -i ${hubIf} -j hub-in 2>/dev/null || true
-    iptables -F hub-in 2>/dev/null || true
-    iptables -X hub-in 2>/dev/null || true
-  '';
-
-  # Reolink LAN CLI. The released binaries are unfree.
-  nixpkgs.config.allowUnfreePredicate = pkg: pkgs.lib.getName pkg == "reolink-cli";
-  environment.systemPackages = [ pkgs.reolink-cli ];
+  # Tailscale's own rules accepted these under the iptables firewall
+  networking.nftables.enable = true;
+  networking.firewall.trustedInterfaces = [ "tailscale0" ];
+  services.tailscale.openFirewall = true;
 
   # Run an iperf3 server for network benchmarking.
   # openFirewall only opens TCP. Add UDP manually for iperf3 UDP tests.
