@@ -95,12 +95,9 @@
               command = "actionlint";
               includes = [ ".github/workflows/*.yml" ];
             };
+            # Edition comes from rustfmt.toml, which cargo fmt also reads
             rustfmt = {
               command = "rustfmt";
-              options = [
-                "--edition"
-                "2024"
-              ];
               includes = [ "*.rs" ];
             };
           };
