@@ -361,3 +361,38 @@ async def test_c1_door_chime(alarm: Alarm) -> None:
     await alarm.set(DOOR, "unavailable")
     await alarm.set(DOOR, "off")
     assert alarm.played == []
+
+    # Another door, found by its device class
+    garage = "binary_sensor.garage_door"
+    alarm.hass.states.async_set(garage, "off", {"device_class": "garage_door"})
+    await alarm.settle()
+    await alarm.set(garage, "on")
+    await alarm.set(garage, "off")
+    assert alarm.played == [tones + "door-open.flac", tones + "door-closed.flac"]
+    alarm.clear()
+
+    # Not a door: tamper, or a plug's opening sensor shown as power
+    for entity_id, device_class in [(DOOR_TAMPER, "tamper"), ("binary_sensor.plug_opening", "power")]:
+        alarm.hass.states.async_set(entity_id, "off", {"device_class": device_class})
+        await alarm.settle()
+        await alarm.set(entity_id, "on")
+        await alarm.set(entity_id, "off")
+    assert alarm.played == []
+
+    # Not a door: a garage door opener, a cover with a door class
+    opener = "cover.garage_door_opener"
+    alarm.hass.states.async_set(opener, "closed", {"device_class": "garage_door"})
+    await alarm.settle()
+    await alarm.set(opener, "open")
+    await alarm.set(opener, "closed")
+    assert alarm.played == []
+
+
+async def test_c1_door_chime_manual_run_fails(alarm: Alarm) -> None:
+    # A manual Run has no state change to pick a tone from
+    await alarm.hass.services.async_call(
+        "automation", "trigger", {"entity_id": "automation.door_chime"}, blocking=True
+    )
+    await alarm.settle()
+    assert alarm.played == []
+

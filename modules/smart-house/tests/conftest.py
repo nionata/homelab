@@ -11,6 +11,7 @@ mocked and recorded.
 from __future__ import annotations
 
 import functools
+import io
 import json
 import os
 import subprocess
@@ -39,8 +40,8 @@ AUTOMATIONS = os.environ.get("AUTOMATIONS", MODULE_DIR / "automations.yaml")
 SCRIPTS = os.environ.get("SCRIPTS", MODULE_DIR / "scripts.yaml")
 
 PANEL = "alarm_control_panel.home_alarm"
-DOOR = "binary_sensor.sonoff_snzb_04pr2"
-DOOR_TAMPER = "binary_sensor.sonoff_snzb_04pr2_tamper"
+DOOR = "binary_sensor.back_door_back_door"
+DOOR_TAMPER = "binary_sensor.back_door_back_door_tamper"
 SIREN_TAMPER = "binary_sensor.sonoff_snzb_09p_tamper"
 SIREN = "switch.sonoff_snzb_09p_siren_on"
 
@@ -181,7 +182,10 @@ def _load_alarm_config() -> dict:
 def _load_automations(device_id: str) -> list[dict]:
     with open(AUTOMATIONS) as f:
         text = f.read().replace(BUTTON_DEVICE_ID, device_id)
-    return [a for a in parse_yaml(text) if a["id"] in AUTOMATIONS_UNDER_TEST]
+    # Named after the file, so !include resolves next to it
+    stream = io.StringIO(text)
+    stream.name = str(AUTOMATIONS)
+    return [a for a in parse_yaml(stream) if a["id"] in AUTOMATIONS_UNDER_TEST]
 
 
 @pytest.fixture

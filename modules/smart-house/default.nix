@@ -250,9 +250,9 @@ in
 
         # Declarative automations, scenes, and scripts live as YAML next to this file.
         # Same format the UI writes, so entries can be checked in verbatim.
-        "automation nix" = "!include ${./automations.yaml}";
-        "scene nix" = "!include ${./scenes.yaml}";
-        "script nix" = "!include ${./scripts.yaml}";
+        "automation nix" = "!include ${pkgs.smartHouseYaml}/automations.yaml";
+        "scene nix" = "!include ${pkgs.smartHouseYaml}/scenes.yaml";
+        "script nix" = "!include ${pkgs.smartHouseYaml}/scripts.yaml";
 
         # Accept automation, scenes, and scripts imperatively added in the UI.
         # These should be checked in after initial experimentation.

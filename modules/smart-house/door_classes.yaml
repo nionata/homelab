@@ -1,0 +1,3 @@
+# Device classes of a binary_sensor that count as a door, for the alarm and the
+# door chime. automations.yaml includes it with !include.
+[door, opening, window, garage_door]
