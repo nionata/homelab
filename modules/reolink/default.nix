@@ -17,7 +17,10 @@ let
 in
 {
   options.homelab.reolink = {
-    enable = lib.mkEnableOption "a Reolink Home Hub cabled directly to this host";
+    enable = lib.mkEnableOption ''
+      a Reolink Home Hub cabled directly to this host. The host serves the
+      hub DHCP on the uplink and keeps it off the LAN and the internet
+    '';
 
     hub = {
       interface = lib.mkOption {
@@ -55,25 +58,16 @@ in
       };
     };
 
-    tailscaleRoute = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Advertise the hub's address as a Tailscale subnet route. Tailnet
-        devices can then open connections to the hub, and the hub can only
-        reply. Approve the route in the Tailscale admin console after it
-        changes.
-      '';
-    };
+    tailscaleRoute = lib.mkEnableOption ''
+      a Tailscale subnet route to the hub. Tailnet devices can then open
+      connections to the hub, and the hub can only reply. Approve the route in
+      the Tailscale admin console after it changes
+    '';
 
-    tools = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Install the Reolink command line tools: reolink-cli, which is unfree,
-        and reolink-register, which sets up a factory-fresh device.
-      '';
-    };
+    tools = lib.mkEnableOption ''
+      the Reolink command line tools: reolink-cli, which is unfree, and
+      reolink-register, for setting up a factory-fresh device
+    '';
   };
 
   config = lib.mkIf cfg.enable (
