@@ -84,6 +84,10 @@ in
     };
 
     services.tailscale.enable = true;
+    # The nftables firewall doesn't see Tailscale's own accepts, so it has to
+    # allow the tailnet and Tailscale's WireGuard port itself.
+    networking.firewall.trustedInterfaces = lib.mkIf config.networking.nftables.enable [ "tailscale0" ];
+    services.tailscale.openFirewall = lib.mkIf config.networking.nftables.enable true;
 
     # --- Access & Security ---
     # Key-only ssh. Passwords still work at the console and for sudo.

@@ -55,6 +55,15 @@ in
       percent = 50;
     };
     powerMetrics.enable = true;
+    reolink = {
+      enable = true;
+      hub = {
+        interface = "enp0s20u1";
+        macAddress = "ec:71:db:62:88:a7";
+      };
+      enableTailscaleRoute = true;
+      enableTools = true;
+    };
   };
 
   # The homepi kiosk logs in without a password. It's matched by its Tailscale
@@ -67,6 +76,9 @@ in
       allow_bypass_login = true;
     }
   ];
+
+  # Required by homelab.reolink
+  networking.nftables.enable = true;
 
   # Run an iperf3 server for network benchmarking.
   # openFirewall only opens TCP. Add UDP manually for iperf3 UDP tests.
