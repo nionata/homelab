@@ -48,6 +48,7 @@
         zigbeeCo2SensorConfig = final.callPackage ./pkgs/zigbee-co2-sensor/config.nix { };
         zhaquirkZigbeeCo2Sensor = final.callPackage ./pkgs/zigbee-co2-sensor/zha-quirk.nix { };
         tones = final.callPackage ./pkgs/tones.nix { };
+        smartHouseYaml = final.callPackage ./pkgs/smart-house-yaml.nix { };
         reolink-cli = final.callPackage ./pkgs/reolink-cli.nix { };
         reolink-register = final.callPackage ./pkgs/reolink-register { };
       };

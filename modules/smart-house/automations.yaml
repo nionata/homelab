@@ -124,7 +124,7 @@
 
 # --- Alarm ---
 # Drives alarm_control_panel.home_alarm (default.nix). Sensors count by device
-# class, set once in alarm_trip's door_classes anchor. See alarm.md.
+# class, set once in door_classes.yaml. See alarm.md.
 
 # Button 3: single press arms home, double press arms away, hold disarms.
 - id: button_arm_alarm_home
@@ -188,8 +188,8 @@
         - armed_away
       id: armed
   variables:
-    door_classes: &door_classes [door, opening, window, garage_door]
-    trip_classes: [door, opening, window, garage_door, tamper]
+    door_classes: !include door_classes.yaml
+    trip_classes: "{{ door_classes + ['tamper'] }}"
   conditions:
     # First, so nothing else is evaluated while disarmed
     - condition: state
@@ -255,7 +255,7 @@
   variables:
     old: "{{ trigger.from_state.state }}"
     new: "{{ trigger.to_state.state }}"
-    door_classes: *door_classes
+    door_classes: !include door_classes.yaml
     open_doors: >-
       {{ states.binary_sensor
          | selectattr('attributes.device_class', 'defined')
@@ -306,22 +306,30 @@
               data:
                 message: The alarm is now off.
 
-# SNZB-04PR2 on the door. "on" means open. Matching both states exactly skips
-# flips to and from unavailable when the sensor drops off or rejoins. The
-# sensor's current state picks door-open.flac or door-closed.flac in
-# /var/lib/hass/media/tones, which default.nix links to the tones package.
-# The state works for a manual Run too, where there is no trigger.
+# Chimes when any door opens or closes, matched by door_classes.yaml.
+# Flips to and from unavailable play nothing. Needs a door's state change, so a
+# manual Run fails.
 - id: door_chime
   alias: Door Chime
+  # TODO(#61): queued only keeps runs from being dropped. MPD still cuts off a
+  # playing chime until play_media can enqueue.
+  mode: queued
   triggers:
-    - trigger: state
-      entity_id: binary_sensor.sonoff_snzb_04pr2
-      from: "off"
-      to: "on"
-    - trigger: state
-      entity_id: binary_sensor.sonoff_snzb_04pr2
-      from: "on"
-      to: "off"
+    # Every state change in HA, narrowed to doors by the condition below
+    - trigger: event
+      event_type: state_changed
+  variables:
+    door_classes: !include door_classes.yaml
+  conditions:
+    # A binary_sensor with a door class going exactly off -> on or on -> off.
+    # Added or removed entities have no old or new state.
+    - condition: template
+      value_template: >-
+        {% set e = trigger.event.data %}
+        {{ e.entity_id.startswith('binary_sensor.')
+           and e.old_state is not none and e.new_state is not none
+           and [e.old_state.state, e.new_state.state] in [['off', 'on'], ['on', 'off']]
+           and e.new_state.attributes.get('device_class') in door_classes }}
   actions:
     # Set every time so loudness never depends on what last played. MPD's
     # software volume is exponential, so 0.7 is about -11 dB.
@@ -334,5 +342,5 @@
       target:
         entity_id: media_player.rack_homemac
       data:
-        media_content_id: "media-source://media_source/local/tones/door-{{ 'open' if is_state('binary_sensor.sonoff_snzb_04pr2', 'on') else 'closed' }}.flac"
+        media_content_id: "media-source://media_source/local/tones/door-{{ 'open' if trigger.event.data.new_state.state == 'on' else 'closed' }}.flac"
         media_content_type: music

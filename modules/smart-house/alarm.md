@@ -69,4 +69,4 @@ The SNZB-01M's button 3:
 
 ### Door chime
 
-- **C1.** The door sensor (`binary_sensor.sonoff_snzb_04pr2`) plays `door-open.flac` when opened and `door-closed.flac` when closed. Changes to or from unavailable play nothing.
+- **C1.** Any door sensor plays `door-open.flac` when opened and `door-closed.flac` when closed. Doors are `binary_sensor`s with a door device class (`door`, `opening`, `window` or `garage_door`), the same as for the alarm. Changes to or from unavailable or unknown, updates that only change attributes, and other sensors play nothing. A manual Run fails, since it has no door change to pick a tone from.

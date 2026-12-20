@@ -7,6 +7,8 @@
   home-assistant,
   # services.home-assistant.config of the host under test
   haConfig,
+  # ../automations.yaml and its includes, as the host loads them
+  smartHouseYaml,
 }:
 let
   python = home-assistant.python3Packages.python.withPackages (
@@ -27,8 +29,8 @@ in
 # Unset in `nix develop`, where conftest.py reads the working tree
 runCommand "smart-house-tests" { nativeBuildInputs = [ python ]; } ''
   export ALARM_CONFIG=${alarmConfig}
-  export AUTOMATIONS=${../automations.yaml}
-  export SCRIPTS=${../scripts.yaml}
+  export AUTOMATIONS=${smartHouseYaml}/automations.yaml
+  export SCRIPTS=${smartHouseYaml}/scripts.yaml
   export HOME=$TMPDIR
 
   cp -r ${./.} tests

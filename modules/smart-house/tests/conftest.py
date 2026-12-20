@@ -11,6 +11,7 @@ mocked and recorded.
 from __future__ import annotations
 
 import functools
+import io
 import json
 import os
 import subprocess
@@ -39,8 +40,8 @@ AUTOMATIONS = os.environ.get("AUTOMATIONS", MODULE_DIR / "automations.yaml")
 SCRIPTS = os.environ.get("SCRIPTS", MODULE_DIR / "scripts.yaml")
 
 PANEL = "alarm_control_panel.home_alarm"
-DOOR = "binary_sensor.sonoff_snzb_04pr2"
-DOOR_TAMPER = "binary_sensor.sonoff_snzb_04pr2_tamper"
+DOOR = "binary_sensor.kitchen_back_door"
+DOOR_TAMPER = "binary_sensor.kitchen_back_door_tamper"
 SIREN_TAMPER = "binary_sensor.sonoff_snzb_09p_tamper"
 SIREN = "switch.sonoff_snzb_09p_siren_on"
 
@@ -79,6 +80,7 @@ class Alarm:
     freezer: FrozenDateTimeFactory
     speech: list[ServiceCall]
     play_media: list[ServiceCall]
+    volume_set: list[ServiceCall]
     switch_on: list[ServiceCall]
     switch_off: list[ServiceCall]
     states: list[str] = field(default_factory=list)
@@ -108,7 +110,7 @@ class Alarm:
 
     def clear(self) -> None:
         """Forget recorded calls, to assert on what happens next."""
-        for calls in (self.speech, self.play_media, self.switch_on, self.switch_off):
+        for calls in (self.speech, self.play_media, self.volume_set, self.switch_on, self.switch_off):
             calls.clear()
         self.states.clear()
 
@@ -181,7 +183,10 @@ def _load_alarm_config() -> dict:
 def _load_automations(device_id: str) -> list[dict]:
     with open(AUTOMATIONS) as f:
         text = f.read().replace(BUTTON_DEVICE_ID, device_id)
-    return [a for a in parse_yaml(text) if a["id"] in AUTOMATIONS_UNDER_TEST]
+    # Named after the file, so !include resolves next to it
+    stream = io.StringIO(text)
+    stream.name = str(AUTOMATIONS)
+    return [a for a in parse_yaml(stream) if a["id"] in AUTOMATIONS_UNDER_TEST]
 
 
 @pytest.fixture
@@ -199,10 +204,10 @@ async def alarm(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> Alarm:
         freezer=freezer,
         speech=async_mock_service(hass, "tts", "speak"),
         play_media=async_mock_service(hass, "media_player", "play_media"),
+        volume_set=async_mock_service(hass, "media_player", "volume_set"),
         switch_on=async_mock_service(hass, "switch", "turn_on"),
         switch_off=async_mock_service(hass, "switch", "turn_off"),
     )
-    async_mock_service(hass, "media_player", "volume_set")
     async_mock_service(hass, "select", "select_option")
 
     # The button's automations use ZHA device triggers. Those need a device in
