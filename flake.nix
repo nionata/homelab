@@ -77,8 +77,32 @@
         };
       });
 
-      # This sets the default formatter for `nix fmt`
-      formatter = forEachSystem (system: (pkgsFor system).nixfmt-tree);
+      # `nix fmt`: nixfmt, rustfmt, and actionlint (with shellcheck for `run:`
+      # steps). actionlint only checks, so findings fail `nix fmt -- --ci`.
+      formatter = forEachSystem (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        pkgs.nixfmt-tree.override {
+          runtimeInputs = [
+            pkgs.actionlint
+            pkgs.shellcheck
+            pkgs.rustfmt
+          ];
+          settings.formatter = {
+            actionlint = {
+              command = "actionlint";
+              includes = [ ".github/workflows/*.yml" ];
+            };
+            # Edition comes from rustfmt.toml, which cargo fmt also reads
+            rustfmt = {
+              command = "rustfmt";
+              includes = [ "*.rs" ];
+            };
+          };
+        }
+      );
 
       nixosConfigurations =
         let
