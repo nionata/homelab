@@ -77,10 +77,8 @@ in
     }
   ];
 
-  # Tailscale's own rules accepted these under the iptables firewall
+  # Required by homelab.reolink
   networking.nftables.enable = true;
-  networking.firewall.trustedInterfaces = [ "tailscale0" ];
-  services.tailscale.openFirewall = true;
 
   # Run an iperf3 server for network benchmarking.
   # openFirewall only opens TCP. Add UDP manually for iperf3 UDP tests.

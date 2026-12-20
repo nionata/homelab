@@ -1,10 +1,6 @@
 # Reolink
 
-Reolink cameras run local-only. They could use Reolink's cloud (P2P relay, push notifications, remote viewing), but we don't: no cloud account, no internet access, and everything goes through Home Assistant and Tailscale instead.
-
-1. [Local-only use](#local-only-use): what that takes and what it costs
-2. [How Reolink devices work](#how-reolink-devices-work): general behavior, independent of our setup
-3. [Our setup](#our-setup): the hub on homemac
+Reolink cameras run local-only. They could use Reolink's cloud (P2P relay, push notifications, remote viewing), but we don't: no cloud account, no internet access. All access routes through Home Assistant and Tailscale instead.
 
 ## Local-only use
 
@@ -23,14 +19,13 @@ Devices:
 
 ### Protocols and ports
 
-| Port | Service | Factory state |
-| --- | --- | --- |
-| 9000 | Baichuan, Reolink's own protocol. The app uses it | On |
-| 443 / 80 | Web UI and HTTP API (80 only redirects) | Off |
-| 554 | RTSP | Off |
-| 8000 | ONVIF | Off |
-
-The hub also accepts connections on TCP 6666, purpose unknown.
+| Port | Service | Factory state | reolink-cli | Reolink app | Home Assistant |
+| --- | --- | --- | --- | --- | --- |
+| 9000 | Baichuan, Reolink's own protocol | On | ✓ | ✓ | ✓ push events |
+| 443 / 80 | Web UI and HTTP API (80 only redirects) | Off | | | ✓ polling, commands |
+| 554 | RTSP | Off | | | ✓ streams |
+| 8000 | ONVIF | Off | | | Fallback only |
+| 6666 | Unknown (hub only, silent) | Unknown | | | |
 
 ### Factory state and registering
 

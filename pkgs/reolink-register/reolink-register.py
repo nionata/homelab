@@ -1,4 +1,6 @@
-"""Register a factory-fresh Reolink device offline. See modules/reolink/README.md.
+"""Register a factory-fresh Reolink device offline.
+
+See modules/reolink/README.md.
 
 Usage: sudo reolink-register <ip> <password-file>
 
@@ -25,17 +27,16 @@ async def main(ip: str, password: str) -> None:
     # the HTTP API.
     host = Host(ip, "admin", "", port=443, use_https=True)
     await host.login()
-    print("ModifyUser:", await host.send([{
-        "cmd": "ModifyUser",
-        "action": 0,
-        "param": {"User": {"userName": "admin", "oldPassword": "", "newPassword": password}},
-    }]))
+    user = {"userName": "admin", "oldPassword": "", "newPassword": password}
+    modify = {"cmd": "ModifyUser", "action": 0, "param": {"User": user}}
+    print("ModifyUser:", await host.send([modify]))
     await host.logout()
 
     host = Host(ip, "admin", password, port=443, use_https=True)
     await host.get_host_data()
     await host.set_net_port(enable_onvif=True, enable_rtsp=True)
-    print("SetP2p:", await host.send([{"cmd": "SetP2p", "action": 0, "param": {"P2p": {"enable": 0}}}]))
+    p2p = {"cmd": "SetP2p", "action": 0, "param": {"P2p": {"enable": 0}}}
+    print("SetP2p:", await host.send([p2p]))
     print("ports:", await host.baichuan.get_ports())
     await host.logout()
 

@@ -9,36 +9,65 @@
 let
   cfg = config.homelab.reolink;
   inherit (cfg.hub) interface address;
+  # DHCP, and replies to reolink-cli discover
+  hubUdpPorts = [
+    67
+    3000
+  ];
 in
 {
   options.homelab.reolink = {
-    enable = lib.mkEnableOption "a Reolink Home Hub on a dedicated Ethernet uplink";
+    enable = lib.mkEnableOption ''
+      a Reolink Home Hub cabled directly to this host. The host serves the
+      hub DHCP on the uplink and keeps it off the LAN and the internet
+    '';
 
     hub = {
       interface = lib.mkOption {
         type = lib.types.str;
-        description = "Ethernet interface the hub is cabled to";
+        description = ''
+          Ethernet interface the hub's WAN port is cabled to. Nothing else
+          should share it.
+        '';
         example = "enp0s20u1";
       };
       macAddress = lib.mkOption {
         type = lib.types.str;
-        description = "Hub MAC address, pinned in DHCP";
+        description = ''
+          The hub's MAC address. DHCP gives the hub `address` only when its
+          request comes from this MAC.
+        '';
+        example = "ec:71:db:62:88:a7";
       };
       address = lib.mkOption {
         type = lib.types.str;
         default = "10.25.0.79";
-        description = "Hub address. Never in 172.16.25.0/24, which the hub uses internally.";
+        description = ''
+          Address the hub gets on the uplink. It must be outside
+          172.16.25.0/24. The hub runs its camera Wi-Fi on that range and stops
+          answering when its uplink is on it too.
+        '';
       };
       hostAddress = lib.mkOption {
         type = lib.types.str;
         default = "10.25.0.1/24";
-        description = "This host's address and prefix on the uplink";
+        description = ''
+          This host's address on the uplink, with the prefix length. It must be
+          in the same subnet as `address`. The hub uses it as its gateway.
+        '';
       };
     };
 
-    tailscaleRoute = lib.mkEnableOption "routing the hub's address to the tailnet";
+    tailscaleRoute = lib.mkEnableOption ''
+      a Tailscale subnet route to the hub. Tailnet devices can then open
+      connections to the hub, and the hub can only reply. Approve the route in
+      the Tailscale admin console after it changes
+    '';
 
-    tools = lib.mkEnableOption "reolink-cli (unfree) and reolink-register";
+    tools = lib.mkEnableOption ''
+      the Reolink command line tools: reolink-cli, which is unfree, and
+      reolink-register, for setting up a factory-fresh device
+    '';
   };
 
   config = lib.mkIf cfg.enable (
@@ -61,6 +90,8 @@ in
           };
           dhcpServerConfig = {
             EmitDNS = false;
+            # The hub resets its uplink every minute or two when it has no
+            # gateway. With one it stays up.
             EmitRouter = true;
             EmitNTP = false;
           };
@@ -72,21 +103,22 @@ in
           ];
         };
 
-        # DHCP, and replies to reolink-cli discover
-        networking.firewall.interfaces.${interface}.allowedUDPPorts = [
-          67
-          3000
-        ];
+        # The main firewall must accept these ports from the hub. The table
+        # below only drops everything else.
+        networking.firewall.interfaces.${interface}.allowedUDPPorts = hubUdpPorts;
 
-        # The hub reaches this host for nothing else. Runs before the main
-        # input chain, so its drop wins over globally open ports.
+        # Limits the hub to DHCP and discovery replies on this host, even for
+        # ports that are open on every interface. It runs before the main input
+        # chain, and a drop in any chain is final. Its accepts only pass
+        # packets on to the main chain.
         networking.nftables.tables.hub-uplink = {
           family = "inet";
           content = ''
             chain input {
               type filter hook input priority filter - 1; policy accept;
+              # Replies to connections this host opened, like Home Assistant's
               iifname "${interface}" ct state established,related accept
-              iifname "${interface}" udp dport { 67, 3000 } accept
+              iifname "${interface}" udp dport { ${lib.concatMapStringsSep ", " toString hubUdpPorts} } accept
               iifname "${interface}" drop
             }
           '';
@@ -103,7 +135,9 @@ in
         };
         # Stay active so a switch re-applies changed flags
         systemd.services.tailscaled-set.serviceConfig.RemainAfterExit = true;
-        # Tailnet may open connections to the hub. Replies pass as established.
+        # filterForward drops new forwarded connections by default. This lets
+        # tailnet devices open them to the hub. The hub's replies pass as
+        # established traffic.
         networking.firewall.extraForwardRules = ''
           iifname "tailscale0" oifname "${interface}" ip daddr ${address} accept
         '';
