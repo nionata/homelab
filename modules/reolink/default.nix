@@ -58,13 +58,13 @@ in
       };
     };
 
-    tailscaleRoute = lib.mkEnableOption ''
+    enableTailscaleRoute = lib.mkEnableOption ''
       a Tailscale subnet route to the hub. Tailnet devices can then open
       connections to the hub, and the hub can only reply. Approve the route in
       the Tailscale admin console after it changes
     '';
 
-    tools = lib.mkEnableOption ''
+    enableTools = lib.mkEnableOption ''
       the Reolink command line tools: reolink-cli, which is unfree, and
       reolink-register, for setting up a factory-fresh device
     '';
@@ -125,7 +125,7 @@ in
         networking.firewall.filterForward = true;
       }
 
-      (lib.mkIf cfg.tailscaleRoute {
+      (lib.mkIf cfg.enableTailscaleRoute {
         services.tailscale = {
           useRoutingFeatures = "server";
           extraSetFlags = [ "--advertise-routes=${address}/32" ];
@@ -140,7 +140,7 @@ in
         '';
       })
 
-      (lib.mkIf cfg.tools {
+      (lib.mkIf cfg.enableTools {
         nixpkgs.config.allowUnfreePredicate = pkg: lib.getName pkg == "reolink-cli";
         environment.systemPackages = [
           pkgs.reolink-cli

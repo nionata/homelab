@@ -61,8 +61,8 @@ in
         interface = "enp0s20u1";
         macAddress = "ec:71:db:62:88:a7";
       };
-      tailscaleRoute = true;
-      tools = true;
+      enableTailscaleRoute = true;
+      enableTools = true;
     };
   };
 
