@@ -109,7 +109,7 @@ A battery camera added straight to HA has to push to that webhook itself. A hub 
   - doesn't load `dhcp` discovery. The hub's address is pinned.
 - **Tools:** `reolink-cli` (unfree) and `reolink-register`.
 - **Recovery:** `button.reolink_home_hub_pro_restart` while the hub is reachable, a smart plug (#68) otherwise. A deaf hub recovers within an hour, since leases last 1 hour.
-- **Link:** 100 Mb/s full duplex. With no lease, the hub reset its link every 1 to 2 minutes.
+- **Link:** 100 Mb/s full duplex. While it had no address, and on 172.16.25.x without a gateway, the hub reset its link every 1 to 2 minutes. It hasn't since moving to `10.25.0.0/24` with homemac as gateway. Which change stopped it is unknown.
 
 ## Open questions
 

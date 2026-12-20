@@ -90,9 +90,6 @@ in
           };
           dhcpServerConfig = {
             EmitDNS = false;
-            # The hub resets its uplink every minute or two when it has no
-            # gateway. With one it stays up.
-            EmitRouter = true;
             EmitNTP = false;
           };
           dhcpServerStaticLeases = [
