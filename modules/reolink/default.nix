@@ -126,6 +126,12 @@ in
       }
 
       (lib.mkIf cfg.enableTailscaleRoute {
+        assertions = [
+          {
+            assertion = config.services.tailscale.enable;
+            message = "homelab.reolink.enableTailscaleRoute needs Tailscale (services.tailscale.enable)";
+          }
+        ];
         services.tailscale = {
           useRoutingFeatures = "server";
           extraSetFlags = [ "--advertise-routes=${address}/32" ];
