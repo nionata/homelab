@@ -17,7 +17,7 @@ nixos-rebuild boot --flake .#<host> --target-host <user>@<ip> --ask-sudo-passwor
 
 - Use `boot` rather than `switch` on the first deploy. It can swap the network stack (e.g. NetworkManager to networkd + iwd), and `switch` would then drop the connection mid-activation. Reboot afterwards from the console.
 - `<user>` is whatever sudo-capable account the installer set up. Copying store paths as a non-root user needs `nix.settings.require-sigs = false` on the target, which the installer config may lack. After the first deploy, use `root@`. The config disables ssh password auth and authorizes the keys in `modules/homelab.nix` for both `nionata` and root. Root is trusted by the nix daemon, so unsigned paths are accepted without relaxing `require-sigs`.
-- If a local build fails with `unable to load seccomp BPF program`, add `--option filter-syscalls false`.
+- From the dev container, add the flags in [Building from the dev container](#building-from-the-dev-container).
 
 > **Building on the target:** add `--build-host <user>@<ip>` (usually the same as `--target-host`) to build on the machine itself instead of in the dev container. Evaluation still happens locally, then the derivations are copied over and built natively, so no binfmt emulation or remote builders are involved. This suits beefier x86 hosts like homemac. Avoid it on the Pis, which have little RAM, slow SD storage, and lean on `homelab.swap` to survive.
 
@@ -60,7 +60,26 @@ dns-sd -q <host>.local
 ssh nionata@<host>.local
 ```
 
-Later deploys can target `root@<host>.local` or the tailscale name.
+Later deploys can target `root@<host>.local` or the tailscale name. See [Build, Test, and Deploy](#build-test-and-deploy).
+
+## Build, Test, and Deploy
+
+The day-to-day loop for any host. `<host>` is a name from `configurations/`. From the dev container, add the flags in [Building from the dev container](#building-from-the-dev-container).
+
+```sh
+# Smart-house tests (hosts with the smart-house module, e.g. homemac)
+nix build .#nixosConfigurations.<host>.config.system.build.smartHouseTests
+
+# Build the system. This also runs the smart-house tests via system.checks.
+nix build .#nixosConfigurations.<host>.config.system.build.toplevel
+
+# Deploy
+nixos-rebuild switch --flake .#<host> --target-host <host>
+```
+
+For a faster test loop, iterate with pytest. See [Running the tests](modules/smart-house/alarm.md#running-the-tests).
+
+`--target-host` takes any ssh destination, such as `root@<host>.local` or the tailscale name.
 
 ## Zigbee
 
@@ -98,6 +117,29 @@ After changing the package list in `.devcontainer/profile/flake.nix` or bumping 
 
 ```sh
 nix profile upgrade --profile /nix/var/nix/profiles/devcontainer '.devcontainer/profile'
+```
+
+#### Building from the dev container
+
+The container is aarch64-linux. It builds aarch64 hosts (homepi, orbvm) natively and x86_64 hosts (homemac) locally too. Add these flags to every `nix build` and `nixos-rebuild` command:
+
+- `--builders ''` keeps builds local. Otherwise nix may offload to the remote builders in `/etc/nix/machines`.
+- `--option filter-syscalls false` avoids `unable to load seccomp BPF program`.
+- `--option extra-platforms x86_64-linux` for x86_64 hosts. Without it the build fails with `platform mismatch`.
+
+x86_64 host (homemac):
+
+```sh
+nix build .#nixosConfigurations.homemac.config.system.build.smartHouseTests --builders '' --option filter-syscalls false --option extra-platforms x86_64-linux
+nix build .#nixosConfigurations.homemac.config.system.build.toplevel --builders '' --option filter-syscalls false --option extra-platforms x86_64-linux
+nixos-rebuild switch --flake .#homemac --target-host homemac --option filter-syscalls false --option extra-platforms x86_64-linux --builders ''
+```
+
+aarch64 host (homepi):
+
+```sh
+nix build .#nixosConfigurations.homepi.config.system.build.toplevel --builders '' --option filter-syscalls false
+nixos-rebuild switch --flake .#homepi --target-host homepi --option filter-syscalls false --builders ''
 ```
 
 #### Notes
