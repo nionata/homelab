@@ -18,6 +18,12 @@ pytest -k a3 -p no:logging
 
 `SMART_HOUSE_HOST` picks a host other than homemac.
 
+A second check runs Home Assistant's `check_config` on the host's whole config. It fails on invalid integration config and on any automation or script that HA would disable:
+
+```sh
+nix build .#nixosConfigurations.homemac.config.system.build.haConfigCheck
+```
+
 ## Which sensors count
 
 Sensors count by device class ("Show as" in HA), so newly paired ones take part without a config change:

@@ -270,6 +270,16 @@ in
     system.build.smartHouseTests = pkgs.callPackage ./tests {
       haConfig = config.services.home-assistant.config;
     };
-    system.checks = [ config.system.build.smartHouseTests ];
+
+    # Home Assistant's check_config on the full generated config
+    system.build.haConfigCheck = pkgs.callPackage ./config-check.nix {
+      haCfg = config.services.home-assistant;
+      configuration = config.environment.etc."home-assistant/configuration.yaml".source;
+    };
+
+    system.checks = [
+      config.system.build.smartHouseTests
+      config.system.build.haConfigCheck
+    ];
   };
 }
