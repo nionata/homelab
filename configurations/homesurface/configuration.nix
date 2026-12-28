@@ -13,20 +13,7 @@
   homelab = {
     enable = true;
     hostName = "homesurface";
-    # GNOME manages Wi-Fi through NetworkManager. It also keeps the Wi-Fi
-    # connection saved at install, so ssh survives the first deploy.
-    networkManager = true;
-  };
-
-  services.displayManager.gdm.enable = true;
-  services.desktopManager.gnome.enable = true;
-
-  services.pulseaudio.enable = false;
-  security.rtkit.enable = true;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    pulse.enable = true;
+    desktop = true;
   };
 
   # This option defines the first version of NixOS you have installed on this particular machine,
