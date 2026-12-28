@@ -5,7 +5,7 @@ Every host enables the `homelab` module (`modules/homelab.nix`), which provides 
 ### 1. Install NixOS
 
 - **SD card boards** (homepi, homeroc): flash the SD image. See `configurations/<host>/README.md`.
-- **Everything else** (homemac): install from the NixOS installer ISO, then copy the generated `hardware-configuration.nix` into `configurations/<host>/`.
+- **Everything else** (homemac, homesurface): install from the NixOS installer ISO, then copy the generated `hardware-configuration.nix` into `configurations/<host>/`.
 
 ### 2. Deploy the config
 

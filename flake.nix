@@ -130,6 +130,13 @@
             ];
           };
 
+          homesurface = nixosSystem {
+            system = "x86_64-linux";
+            modules = [
+              ./configurations/homesurface/configuration.nix
+            ];
+          };
+
           homepi = nixosSystem {
             system = "aarch64-linux";
             modules = [
@@ -162,6 +169,7 @@
           esphomeDevShell = self.devShells.x86_64-linux.esphome;
           inherit (pkgsFor "x86_64-linux") zigbeeCo2Sensor zigbeeCo2SensorConfig;
           homemac = self.nixosConfigurations.homemac.config.system.build.toplevel;
+          homesurface = self.nixosConfigurations.homesurface.config.system.build.toplevel;
         };
         aarch64-linux = {
           inherit (pkgsFor "aarch64-linux") homed zhaCustomQuirks;

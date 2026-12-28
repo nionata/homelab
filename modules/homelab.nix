@@ -22,6 +22,11 @@ in
       type = lib.types.str;
       example = "homepi";
     };
+
+    networkManager = lib.mkEnableOption ''
+      NetworkManager instead of networkd + iwd. Desktop hosts want it, since
+      GNOME manages Wi-Fi through it.
+    '';
   };
 
   config = lib.mkIf cfg.enable {
@@ -30,12 +35,15 @@ in
     # --- Networking ---
     networking = {
       hostName = cfg.hostName;
-      # Use networkd
-      useNetworkd = true;
+
+      networkmanager.enable = cfg.networkManager;
+
+      # Use networkd, unless NetworkManager runs instead
+      useNetworkd = !cfg.networkManager;
       # Don't use legacy DHCP
       useDHCP = false;
 
-      wireless.iwd = {
+      wireless.iwd = lib.mkIf (!cfg.networkManager) {
         enable = true;
         settings = {
           Settings = {
@@ -48,7 +56,7 @@ in
       };
     };
 
-    systemd.network = {
+    systemd.network = lib.mkIf (!cfg.networkManager) {
       enable = true;
       # We don't need to wait for all interfaces. The wired interface is likely down.
       wait-online.anyInterface = true;
@@ -103,7 +111,9 @@ in
     users.users = {
       nionata = {
         isNormalUser = true;
-        extraGroups = [ "wheel" ]; # Enable ‘sudo’ for the user.
+        # wheel enables ‘sudo’ for the user. networkmanager lets them edit
+        # connections without an admin prompt.
+        extraGroups = [ "wheel" ] ++ lib.optional cfg.networkManager "networkmanager";
         password = "password";
         openssh.authorizedKeys.keys = sshKeys;
       };
