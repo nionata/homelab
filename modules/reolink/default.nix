@@ -136,8 +136,6 @@ in
           useRoutingFeatures = "server";
           extraSetFlags = [ "--advertise-routes=${address}/32" ];
         };
-        # Stay active so a switch re-applies changed flags
-        systemd.services.tailscaled-set.serviceConfig.RemainAfterExit = true;
         # filterForward drops new forwarded connections by default. This lets
         # tailnet devices open them to the hub. The hub's replies pass as
         # established traffic.
