@@ -18,6 +18,19 @@
 
   time.timeZone = "America/New_York";
 
+  # Account for the household, logged in at boot like a wall panel. The empty
+  # password lets anyone at the machine log in or unlock it without typing one.
+  # It isn't in wheel, so it can't sudo, and ssh only takes keys.
+  users.users.home = {
+    isNormalUser = true;
+    description = "Home";
+    hashedPassword = "";
+  };
+  services.displayManager.autoLogin = {
+    enable = true;
+    user = "home";
+  };
+
   # The NixOS release this machine was installed with. Never change it, even
   # when upgrading. See `man configuration.nix`.
   system.stateVersion = "26.11";
