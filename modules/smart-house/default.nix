@@ -64,6 +64,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Core integrations and the UI editors' files
+    homelab.homeAssistant.enable = true;
+
+    # Reach HA from the LAN too, not just the tailnet
     networking.firewall.allowedTCPPorts = [ 8123 ];
 
     # AirPlay (apple_tv/pyatv) streaming to shairport-sync receivers. In classic
@@ -77,16 +81,6 @@ in
     ];
 
     systemd.tmpfiles.rules = [
-      # HA's local media dir (media_source) must exist and be writable for uploads.
-      "d /var/lib/hass/media 0750 hass hass -"
-
-      # The UI editors write to fixed paths in the config dir. HA fails to load
-      # config if an !include target is missing, so seed them. `f` never
-      # overwrites an existing file.
-      "f /var/lib/hass/automations.yaml 0644 hass hass -"
-      "f /var/lib/hass/scenes.yaml 0644 hass hass -"
-      "f /var/lib/hass/scripts.yaml 0644 hass hass -"
-
       # Seed dashboards on a fresh install. `C` only copies if the target is
       # missing, so UI edits survive. Copy the live files back here to check
       # them in. HA creates .storage itself, but the seeds need it first.
@@ -138,42 +132,17 @@ in
     };
 
     services.home-assistant = {
-      enable = true;
-
       package = homeAssistant;
 
-      # Declare the desired integrations so they will be available at runtime.
-      # default_config is intentionally excluded — it pulls in bluetooth and
-      # other unwanted integrations. USB/bluetooth log noise comes from the
-      # hardware integration which is always loaded and cannot be disabled.
+      # On top of the ones in ../home-assistant.nix
       extraComponents = [
         # Enables airplay to devices.
         # Zeroconf discovery of Apple devices on the LAN starts apple_tv config.
         "apple_tv"
-        # UI
-        "frontend"
-        # weather
-        "met"
-        # mDNS: DNS-SD and host resolution
-        "zeroconf"
-        # App
-        "mobile_app"
         # wled
         "wled"
         # Zigbee hub
         "zha"
-        # Local media and the Media panel. Also needed to play TTS.
-        "media_source"
-        # CPU, memory, disk, and network sensors
-        "systemmonitor"
-        # Sun position and dawn/dusk sensors
-        "sun"
-        # State history DB and long-term statistics
-        "recorder"
-        # History panel and entity graphs
-        "history"
-        # Logbook panel
-        "logbook"
         # Talks to the local Piper text-to-speech server
         "wyoming"
       ]
@@ -181,26 +150,10 @@ in
       ++ lib.optional hasAudio "mpd";
 
       config = {
-        homeassistant = {
-          name = "Home";
-          unit_system = "us_customary";
-          temperature_unit = "F";
-          auth_providers = lib.mkBefore [ { type = "homeassistant"; } ];
-        };
+        homeassistant.auth_providers = lib.mkBefore [ { type = "homeassistant"; } ];
 
-        # Declaring the integrations below ensures they are loaded on boot.
-        # Integrations without YAML setup (apple_tv, met, systemmonitor, wled,
-        # and the zha radio itself) must be added once in the UI. Discovery
-        # prompts for most of them. Their config entries persist in
-        # /var/lib/hass/.storage.
-        frontend = { };
-        zeroconf = { };
-        mobile_app = { };
-        media_source = { };
+        # The zha radio itself is added in the UI, like apple_tv and wled
         zha.custom_quirks_path = "${pkgs.zhaCustomQuirks}";
-        sun = { };
-        history = { };
-        logbook = { };
 
         # State history DB in /var/lib/hass. Raw states are purged after
         # purge_keep_days. Long-term statistics (hourly aggregates for sensors
@@ -249,16 +202,12 @@ in
         ];
 
         # Declarative automations, scenes, and scripts live as YAML next to this file.
-        # Same format the UI writes, so entries can be checked in verbatim.
+        # Same format the UI writes, so entries can be checked in verbatim. Entries
+        # added in the UI load too, and should be checked in after initial
+        # experimentation.
         "automation nix" = "!include ${pkgs.smartHouseYaml}/automations.yaml";
         "scene nix" = "!include ${pkgs.smartHouseYaml}/scenes.yaml";
         "script nix" = "!include ${pkgs.smartHouseYaml}/scripts.yaml";
-
-        # Accept automation, scenes, and scripts imperatively added in the UI.
-        # These should be checked in after initial experimentation.
-        "automation ui" = "!include /var/lib/hass/automations.yaml";
-        "scene ui" = "!include /var/lib/hass/scenes.yaml";
-        "script ui" = "!include /var/lib/hass/scripts.yaml";
       };
     };
 
