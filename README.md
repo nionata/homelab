@@ -5,7 +5,7 @@ Every host enables the `homelab` module (`modules/homelab.nix`), which provides 
 ### 1. Install NixOS
 
 - **SD card boards** (homepi, homeroc): flash the SD image. See `configurations/<host>/README.md`.
-- **Everything else** (homemac, homesurface): install from the NixOS installer ISO, then copy the generated `hardware-configuration.nix` into `configurations/<host>/`.
+- **Everything else** (homemac, homesurface, homestone): install from the NixOS installer ISO, then copy the generated `hardware-configuration.nix` into `configurations/<host>/`.
 
 ### 2. Deploy the config
 
@@ -50,6 +50,8 @@ sudo tailscale up
 ```
 
 Open the printed URL to add the machine to the tailnet. Confirm with `tailscale status`. The machine name defaults to the hostname, so rename it in the admin console if an old entry already took it.
+
+To put a host on a different tailnet, sign in at the printed URL with that tailnet's account. Share the machine from its admin console to reach it from yours.
 
 ### 6. Verify
 

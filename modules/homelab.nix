@@ -30,7 +30,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    time.timeZone = "America/Los_Angeles";
+    time.timeZone = lib.mkDefault "America/Los_Angeles";
 
     # --- Networking ---
     networking = {
