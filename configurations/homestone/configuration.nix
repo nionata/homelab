@@ -11,6 +11,7 @@
     hostName = "homestone";
     macbookPro = true;
     desktop = true;
+    homeAssistant.enable = true;
     # TODO: Remove once the new battery is calibrated, which needs full charges.
     batteryChargeLimit.enable = false;
   };
