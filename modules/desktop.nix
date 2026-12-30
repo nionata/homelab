@@ -3,6 +3,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -25,5 +26,9 @@ in
       alsa.enable = true;
       pulse.enable = true;
     };
+
+    # GNOME Web struggles with the Home Assistant dashboard, so swap it for Chromium
+    environment.systemPackages = [ pkgs.chromium ];
+    environment.gnome.excludePackages = [ pkgs.epiphany ];
   };
 }
