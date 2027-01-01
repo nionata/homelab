@@ -31,6 +31,12 @@
     user = "home";
   };
 
+  # Integrations for this home's devices. Each one is then set up in the UI.
+  services.home-assistant.extraComponents = [
+    # Doorbells and cameras, through Ring's cloud
+    "ring"
+  ];
+
   # The NixOS release this machine was installed with. Never change it, even
   # when upgrading. See `man configuration.nix`.
   system.stateVersion = "26.11";
